@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Field, Header, Section } from '../components/ui'
+import { ConfirmButton, Field, Header, Section } from '../components/ui'
 import { useStore } from '../data/store'
 
 function ListEditor({ items, onChange }: { items: string[]; onChange: (v: string[]) => void }) {
@@ -39,9 +39,7 @@ export function SettingsPage() {
       <Section title="Data">
         <p className="muted pad-x">This preview keeps your data on this device only. Syncing across phones comes with the server in a later step.</p>
         <div className="pad">
-          <button className="btn danger wide" onClick={() => confirm('Replace everything with the sample data?') && resetSampleData()}>
-            Reset to sample data
-          </button>
+          <ConfirmButton label="Reset to sample data" confirmLabel="Tap again to replace everything" onConfirm={resetSampleData} />
         </div>
       </Section>
     </>

@@ -141,3 +141,4 @@ h1, h2 { margin: 0; }
 @media (min-width: 641px) {
   .app { box-shadow: 0 0 0 1px var(--line); }
 }
+.btn.danger.armed { background: var(--red); color: #fff; border-color: var(--red); }

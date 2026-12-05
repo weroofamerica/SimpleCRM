@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { back } from '../router'
 
 export function Header({ title, onBack, action }: { title: string; onBack?: boolean; action?: ReactNode }) {
@@ -55,5 +55,20 @@ export function Section({ title, action, children }: { title: string; action?: R
       </div>
       {children}
     </section>
+  )
+}
+
+/** Destructive button that asks for a second tap instead of a browser dialog (dialogs are blocked in some viewers). */
+export function ConfirmButton({ label, confirmLabel, onConfirm }: { label: string; confirmLabel: string; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 4000)
+    return () => clearTimeout(t)
+  }, [armed])
+  return (
+    <button type="button" className={`btn danger wide ${armed ? 'armed' : ''}`} onClick={() => (armed ? onConfirm() : setArmed(true))}>
+      {armed ? confirmLabel : label}
+    </button>
   )
 }

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Empty, Field, Header } from '../components/ui'
+import { ConfirmButton, Empty, Field, Header } from '../components/ui'
 import { newId, useStore } from '../data/store'
 import { APPOINTMENT_KINDS, kindLabel, type Appointment, type AppointmentKind } from '../data/types'
 import { dayHeading, dayKey, mapHref, timeOfDay, toLocalInput } from '../format'
@@ -73,10 +73,8 @@ export function AppointmentDetail({ id }: { id: string }) {
   const deal = db.deals.find((x) => x.id === a.dealId)
   const end = new Date(new Date(a.start).getTime() + a.durationMin * 60_000)
   const remove = () => {
-    if (confirm(`Delete "${a.title}"?`)) {
-      deleteAppointment(a.id)
-      go('/calendar')
-    }
+    deleteAppointment(a.id)
+    go('/calendar')
   }
   return (
     <>
@@ -90,7 +88,7 @@ export function AppointmentDetail({ id }: { id: string }) {
           {a.location && <><dt>Where</dt><dd><a href={mapHref(a.location)} target="_blank" rel="noreferrer">{a.location}</a></dd></>}
         </dl>
         {a.notes && <p className="notes">{a.notes}</p>}
-        <button className="btn danger wide" onClick={remove}>Delete appointment</button>
+        <ConfirmButton label="Delete appointment" confirmLabel="Tap again to delete" onConfirm={remove} />
       </div>
     </>
   )

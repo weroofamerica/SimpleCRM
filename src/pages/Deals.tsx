@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ChipPicker, Empty, Field, Header, Section } from '../components/ui'
+import { ChipPicker, ConfirmButton, Empty, Field, Header, Section } from '../components/ui'
 import { newId, useStore } from '../data/store'
 import { STAGES, kindLabel, stageLabel, type Contact, type Deal, type DealStage } from '../data/types'
 import { mapHref, money, plural, telHref, timeAgo } from '../format'
@@ -69,10 +69,8 @@ export function DealDetail({ id }: { id: string }) {
   const appts = db.appointments.filter((a) => a.dealId === d.id).sort((a, b) => a.start.localeCompare(b.start))
 
   const remove = () => {
-    if (confirm(`Delete the deal "${d.title}"?`)) {
-      deleteDeal(d.id)
-      go('/deals')
-    }
+    deleteDeal(d.id)
+    go('/deals')
   }
 
   return (
@@ -121,7 +119,7 @@ export function DealDetail({ id }: { id: string }) {
           </ul>
         )}
       </Section>
-      <div className="pad"><button className="btn danger wide" onClick={remove}>Delete deal</button></div>
+      <div className="pad"><ConfirmButton label="Delete deal" confirmLabel="Tap again to delete" onConfirm={remove} /></div>
     </>
   )
 }
