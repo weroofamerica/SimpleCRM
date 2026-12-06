@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useStore } from '../data/store'
 
 const TABS = [
   { path: '', label: 'Home', icon: '⌂' },
@@ -8,8 +9,10 @@ const TABS = [
 ]
 
 export function Layout({ section, children, fab }: { section: string; children: ReactNode; fab?: { label: string; href: string } }) {
+  const { syncError } = useStore()
   return (
     <div className="app">
+      {syncError && <p className="sync-error" role="alert">{syncError}</p>}
       <main className="content">{children}</main>
       {fab && (
         <a className="fab" href={fab.href} aria-label={fab.label}>

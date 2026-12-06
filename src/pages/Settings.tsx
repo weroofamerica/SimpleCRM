@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ConfirmButton, Field, Header, Section } from '../components/ui'
 import { useStore } from '../data/store'
+import { supabase } from '../data/supabase'
 
 function ListEditor({ items, onChange }: { items: string[]; onChange: (v: string[]) => void }) {
   const [draft, setDraft] = useState('')
@@ -27,21 +28,39 @@ function ListEditor({ items, onChange }: { items: string[]; onChange: (v: string
 }
 
 export function SettingsPage() {
-  const { db, resetSampleData, updateSettings: update } = useStore()
+  const { db, remote, resetSampleData, updateSettings: update } = useStore()
+  // Typing the company name saves on blur, so each keystroke doesn't become a server write.
+  const [name, setName] = useState(db.settings.companyName)
   return (
     <>
       <Header title="Settings" onBack />
       <div className="form pad">
-        <Field label="Company name"><input value={db.settings.companyName} onChange={(e) => update({ companyName: e.target.value })} /></Field>
+        <Field label="Company name">
+          <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== db.settings.companyName && update({ companyName: name.trim() })} />
+        </Field>
       </div>
       <Section title="Contact tags"><ListEditor items={db.settings.contactTags} onChange={(v) => update({ contactTags: v })} /></Section>
       <Section title="Lead sources"><ListEditor items={db.settings.leadSources} onChange={(v) => update({ leadSources: v })} /></Section>
-      <Section title="Data">
-        <p className="muted pad-x">This preview keeps your data on this device only. Syncing across phones comes with the server in a later step.</p>
-        <div className="pad">
-          <ConfirmButton label="Reset to sample data" confirmLabel="Tap again to replace everything" onConfirm={resetSampleData} />
-        </div>
-      </Section>
+      {remote ? (
+        <Section title="Team">
+          <p className="pad-x">
+            To add someone, have them open SimpleCRM, create an account, and enter this join code:
+          </p>
+          <p className="join-code">{remote.org.joinCode}</p>
+          <div className="pad">
+            <button className="btn wide" onClick={() => void supabase?.auth.signOut()}>Sign out</button>
+          </div>
+        </Section>
+      ) : (
+        <Section title="Data">
+          <p className="muted pad-x">This preview keeps data on this device only. The full version signs in and syncs across phones.</p>
+          {resetSampleData && (
+            <div className="pad">
+              <ConfirmButton label="Reset to sample data" confirmLabel="Tap again to replace everything" onConfirm={resetSampleData} />
+            </div>
+          )}
+        </Section>
+      )}
     </>
   )
 }

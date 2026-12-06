@@ -1,9 +1,9 @@
 import { Layout } from './components/Layout'
-import { StoreProvider } from './data/store'
 import { STAGES, type DealStage } from './data/types'
 import { AppointmentDetail, AppointmentForm, CalendarView } from './pages/Calendar'
 import { ContactDetail, ContactForm, ContactList } from './pages/Contacts'
 import { Dashboard } from './pages/Dashboard'
+import { AuthGate } from './pages/Auth'
 import { DealDetail, DealForm, DealPipeline } from './pages/Deals'
 import { SettingsPage } from './pages/Settings'
 import { useRoute } from './router'
@@ -51,8 +51,8 @@ function Routes() {
 
 export default function App() {
   return (
-    <StoreProvider>
+    <AuthGate>
       <Routes />
-    </StoreProvider>
+    </AuthGate>
   )
 }

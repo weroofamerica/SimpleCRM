@@ -14,8 +14,11 @@ It is phone-first: every screen is designed to be used one-handed from a truck o
 - **Calendar** with a two-week day strip and an agenda of inspections, estimates, jobs and follow-ups.
 - **Settings:** company name, contact tags and lead sources.
 
-Data is stored in the browser (localStorage) for now. A server with accounts and sync across
-devices is the next step, before phase 2 (proposals, invoices, Stripe and QuickBooks).
+**Logins and sync:** with Supabase settings, users sign in, create or join a company with a
+join code, and see changes from teammates live. Without them, the app runs on one device with
+sample data. See [docs/SETUP.md](docs/SETUP.md).
+
+Next is phase 2: proposals, invoices, Stripe and QuickBooks.
 
 ## Run it
 
@@ -28,7 +31,8 @@ npm run build:single  # whole app as one HTML file in dist-single/ (for previews
 
 ## Layout
 
-- `src/data/` types, sample data and the store (React context + localStorage)
-- `src/pages/` one file per area: Dashboard, Deals, Contacts, Calendar, Settings
+- `src/data/` types, sample data, the store (React context), and the Supabase data layer (`remote.ts`)
+- `supabase/` database schema with security rules, and tests for them
+- `src/pages/` one file per area: Dashboard, Deals, Contacts, Calendar, Settings, Auth (sign-in and company setup)
 - `src/components/` layout (top bar, bottom tabs, add button) and small UI pieces
 - `src/router.ts` a small hash router, so the app works as a single static file
