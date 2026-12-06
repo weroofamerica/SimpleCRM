@@ -1,16 +1,17 @@
 :root {
   --brand: #1e3a5f;
   --brand-2: #e8622c;
-  --bg: #f4f6f9;
+  --bg: #e6eaf0;
   --card: #fff;
-  --text: #17202b;
-  --muted: #667085;
-  --line: #e3e7ee;
-  --green: #12805c;
-  --green-bg: #e7f6ef;
-  --blue: #1f6feb;
-  --blue-bg: #e8f1fe;
-  --red: #c0352b;
+  --text: #0b1220;
+  --muted: #3d4757;
+  --line: #c2c9d3;
+  --border: #7c8798;
+  --green: #0a6a4a;
+  --green-bg: #d3eee1;
+  --blue: #1455c0;
+  --blue-bg: #d6e4fb;
+  --red: #a8261d;
   --radius: 12px;
   --tabbar-h: 64px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -161,13 +162,13 @@ h1, h2 { margin: 0; }
 .row-end { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef1f5; color: var(--muted); }
 .badge.st-sent { background: var(--blue-bg); color: var(--blue); }
-.badge.st-viewed { background: #fff4e5; color: #b45309; }
+.badge.st-viewed { background: #fff4e5; color: #8a3c04; }
 .badge.st-accepted { background: var(--green-bg); color: var(--green); }
 .badge.st-declined { background: #fdecea; color: var(--red); }
 .status-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .link-box { background: #fff; border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; overflow-wrap: anywhere; margin: 0 0 4px; }
 .link-btn { background: none; border: 0; color: var(--blue); padding: 6px 8px; font-size: 15px; }
-.link-btn:disabled { color: #c0c6d0; }
+.link-btn:disabled { color: #8a94a2; }
 .danger-text { color: var(--red); }
 .spaced { margin-top: 18px; }
 .section-head.flush { padding: 6px 0; }
@@ -218,3 +219,19 @@ h1, h2 { margin: 0; }
 .powered { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
 .sigpad canvas { width: 100%; height: 160px; background: #fff; border: 1px solid var(--line); border-radius: 10px; touch-action: none; display: block; }
 .sigpad-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 13px; }
+
+/* Higher contrast (Richie, Dec 6) */
+.search, .form input, .form select, .form textarea, .inline-add input,
+.chip, .btn, .stage-tab, .line, .pick-row, .sigpad canvas { border-color: var(--border); }
+input::placeholder, textarea::placeholder { color: #5b6676; opacity: 1; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue); outline-offset: 0; border-color: var(--blue); }
+.field > span, .line-nums label { color: var(--text); font-weight: 700; }
+.section-head h2 { color: #263142; font-weight: 800; }
+.chip { font-weight: 600; }
+.chip button { color: var(--text); font-weight: 700; }
+.chip.on { background: #d6e4fb; }
+.tag, .badge, .stage-tab .count { background: #dbe1e9; color: var(--text); }
+.list, .tabbar, .day-strip { border-color: var(--line); }
+.card, .stat, .doc, .accept { box-shadow: 0 1px 3px rgb(0 0 0 / 0.14); }
+.segmented { background: #d3d9e2; }
+.link-box { border-color: var(--border); }
