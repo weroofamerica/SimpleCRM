@@ -1,17 +1,17 @@
 :root {
-  --brand: #1e3a5f;
+  --brand: #10284a;
   --brand-2: #e8622c;
-  --bg: #e6eaf0;
+  --bg: #dde3ea;
   --card: #fff;
-  --text: #0b1220;
-  --muted: #3d4757;
-  --line: #c2c9d3;
-  --border: #7c8798;
-  --green: #0a6a4a;
+  --text: #000;
+  --muted: #1f2733;
+  --line: #8d98a8;
+  --border: #3b4554;
+  --green: #05553a;
   --green-bg: #d3eee1;
-  --blue: #1455c0;
+  --blue: #0b45a5;
   --blue-bg: #d6e4fb;
-  --red: #a8261d;
+  --red: #8f1a12;
   --radius: 12px;
   --tabbar-h: 64px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -235,3 +235,31 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue); outl
 .card, .stat, .doc, .accept { box-shadow: 0 1px 3px rgb(0 0 0 / 0.14); }
 .segmented { background: #d3d9e2; }
 .link-box { border-color: var(--border); }
+
+/* Maximum contrast pass (Richie, Dec 6: "the whole app") */
+body { font-weight: 500; }
+.search, .form input, .form select, .form textarea, .inline-add input,
+.chip, .btn, .stage-tab, .line, .pick-row, .sigpad canvas, .link-box { border-width: 2px; border-color: var(--border); }
+input::placeholder, textarea::placeholder { color: #3b4554; }
+.card, .stat, .doc, .accept, .facts, .answer, .join-code { border: 2px solid var(--border); box-shadow: none; }
+.list { border-top: 2px solid var(--border); border-bottom: 2px solid var(--border); }
+.list li + li { border-top-color: var(--line); }
+.row-main small, .muted, .stat-label, .facts dt, .card-foot, .subtotal, .day small, .doc-lines th, .doc-totals dt, .doc-terms p { color: var(--muted); font-weight: 600; }
+.row-main strong, .row-main > span:first-child { font-weight: 700; }
+.section-head h2 { color: #000; font-size: 16px; }
+.tabbar { border-top: 2px solid var(--border); }
+.tabbar a { color: #1f2733; font-weight: 600; font-size: 12px; }
+.tabbar a.active { color: #fff; background: var(--brand); border-radius: 12px; margin: 6px 3px; }
+.chip.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+.chip { background: #fff; color: #000; }
+.tag, .badge, .stage-tab .count { background: #c9d1dc; color: #000; }
+.badge.st-sent { background: var(--blue); color: #fff; }
+.badge.st-viewed { background: #8a3c04; color: #fff; }
+.badge.st-accepted { background: var(--green); color: #fff; }
+.badge.st-declined { background: var(--red); color: #fff; }
+.btn.call { background: var(--green); color: #fff; border-color: var(--green); }
+.btn.map { background: var(--blue); color: #fff; border-color: var(--blue); }
+.segmented { background: #b9c2ce; }
+.segmented button { color: #000; }
+.notes, .demo-banner { border: 2px solid #8a6d00; }
+.chip.on button { color: #fff; }
