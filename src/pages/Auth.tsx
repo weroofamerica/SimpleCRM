@@ -1,12 +1,41 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Field } from '../components/ui'
-import { Remote, type Org } from '../data/remote'
+import { Remote, type InviteInfo, type Org } from '../data/remote'
+import { roleLabel } from '../data/roles'
 import { defaultCatalog } from '../data/seed'
 import { StoreProvider } from '../data/store'
 import { supabase } from '../data/supabase'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/* An invite link (#/invite/<token>) is remembered on this device until it's used,
+   so it survives signing up and confirming an email address. */
+const INVITE_KEY = 'simplecrm.inviteToken'
+export function rememberInvite(token: string) {
+  try { localStorage.setItem(INVITE_KEY, token) } catch { /* ignore */ }
+}
+const pendingInvite = () => { try { return localStorage.getItem(INVITE_KEY) ?? undefined } catch { return undefined } }
+const forgetInvite = () => { try { localStorage.removeItem(INVITE_KEY) } catch { /* ignore */ } }
+
+function useInvite(sb: SupabaseClient) {
+  const token = pendingInvite()
+  const [info, setInfo] = useState<InviteInfo | null>()
+  useEffect(() => {
+    if (!token) return
+    Remote.getInvite(sb, token).then(setInfo, () => setInfo(null))
+  }, [sb, token])
+  return { token, info }
+}
+
+function InviteNote({ info }: { info: InviteInfo | null | undefined }) {
+  if (info === undefined) return null
+  if (!info) return <p className="error">This invite link isn't valid. Ask for a new one.</p>
+  if (info.status !== 'open') {
+    return <p className="error">This invite {info.status === 'used' ? 'was already used' : info.status === 'expired' ? 'has expired' : 'was cancelled'}. Ask for a new one.</p>
+  }
+  return <p className="notice">You're invited to join <strong>{info.companyName}</strong> as <strong>{roleLabel(info.role)}</strong>. Use {info.email}.</p>
+}
 
 function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -19,8 +48,12 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function SignIn({ sb }: { sb: SupabaseClient }) {
-  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('in')
+  const invite = useInvite(sb)
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>(invite.token ? 'up' : 'in')
   const [email, setEmail] = useState('')
+  useEffect(() => {
+    if (invite.info?.status === 'open') setEmail(invite.info.email)
+  }, [invite.info])
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -36,7 +69,8 @@ function SignIn({ sb }: { sb: SupabaseClient }) {
         const { error } = await sb.auth.signInWithPassword({ email, password })
         if (error) throw error
       } else if (mode === 'up') {
-        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
+        const back = invite.token ? `${window.location.origin}/#/invite/${invite.token}` : window.location.origin
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: back } })
         if (error) throw error
         if (!data.session) setNotice('Check your email to confirm your account, then sign in.')
       } else {
@@ -54,6 +88,7 @@ function SignIn({ sb }: { sb: SupabaseClient }) {
   const titles = { in: 'Sign in', up: 'Create your account', forgot: 'Reset your password' }
   return (
     <Shell title={titles[mode]}>
+      {invite.token && <InviteNote info={invite.info} />}
       <form className="form" onSubmit={submit}>
         <Field label="Email"><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         {mode !== 'forgot' && (
@@ -95,12 +130,13 @@ function NewPassword({ sb, done }: { sb: SupabaseClient; done: () => void }) {
 }
 
 function Onboarding({ sb, onDone }: { sb: SupabaseClient; onDone: () => void }) {
+  const invite = useInvite(sb)
   const [name, setName] = useState('')
-  const [code, setCode] = useState('')
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
-  const run = async (e: FormEvent, f: () => Promise<void>) => {
-    e.preventDefault()
+  const [ownCompany, setOwnCompany] = useState(false)
+  const run = async (e: FormEvent | undefined, f: () => Promise<void>) => {
+    e?.preventDefault()
     setBusy(true)
     setError(undefined)
     try {
@@ -112,17 +148,34 @@ function Onboarding({ sb, onDone }: { sb: SupabaseClient; onDone: () => void }) 
       setBusy(false)
     }
   }
+
+  if (invite.token && !ownCompany) {
+    const open = invite.info?.status === 'open'
+    return (
+      <Shell title="Join your team">
+        <InviteNote info={invite.info} />
+        {open && (
+          <button className="btn primary wide" disabled={busy} onClick={() => run(undefined, async () => {
+            await Remote.acceptInvite(sb, invite.token!)
+            forgetInvite()
+          })}>Join {invite.info!.companyName}</button>
+        )}
+        {error && <p className="error">{error}</p>}
+        <div className="auth-links">
+          <button onClick={() => { forgetInvite(); setOwnCompany(true) }}>Set up my own company instead</button>
+          <button onClick={() => void sb.auth.signOut()}>Sign out</button>
+        </div>
+      </Shell>
+    )
+  }
+
   return (
     <Shell title="Set up your company">
       <form className="form" onSubmit={(e) => run(e, () => Remote.createOrg(sb, name, defaultCatalog()))}>
         <Field label="Company name"><input required value={name} placeholder="e.g. Roofing America" onChange={(e) => setName(e.target.value)} /></Field>
         <button className="btn primary wide" disabled={busy}>Create company</button>
       </form>
-      <p className="auth-or">or join your team</p>
-      <form className="form" onSubmit={(e) => run(e, () => Remote.joinOrg(sb, code))}>
-        <Field label="Join code from your boss"><input required value={code} autoCapitalize="characters" onChange={(e) => setCode(e.target.value)} /></Field>
-        <button className="btn wide" disabled={busy}>Join company</button>
-      </form>
+      <p className="muted spaced">Joining a team instead? Ask your boss to invite you, then open the link they send you on this phone.</p>
       {error && <p className="error">{error}</p>}
       <div className="auth-links"><button onClick={() => void sb.auth.signOut()}>Sign out</button></div>
     </Shell>
@@ -130,25 +183,26 @@ function Onboarding({ sb, onDone }: { sb: SupabaseClient; onDone: () => void }) 
 }
 
 function SignedIn({ sb, session, children }: { sb: SupabaseClient; session: Session; children: ReactNode }) {
-  const [orgs, setOrgs] = useState<Org[] | null>(null)
+  const [org, setOrg] = useState<Org | null>()
   const [error, setError] = useState<string>()
   const load = useCallback(async () => {
     try {
-      setOrgs(await Remote.myOrgs(sb))
+      const found = await Remote.myOrg(sb, session.user.id, session.user.email ?? '')
+      if (found) forgetInvite()
+      setOrg(found ?? null)
     } catch (e) {
       setError(msg(e))
     }
-  }, [sb])
+  }, [sb, session.user.id, session.user.email])
   useEffect(() => {
     void load()
-  }, [load, session.user.id])
-  const org = orgs?.[0]
+  }, [load])
   const remote = useMemo(() => (org ? new Remote(sb, org) : undefined), [sb, org])
 
   if (error) return <div className="splash"><p>{error}</p><button className="btn" onClick={() => void load()}>Try again</button></div>
-  if (!orgs) return <div className="splash"><p>Loading…</p></div>
+  if (org === undefined) return <div className="splash"><p>Loading…</p></div>
   if (!remote) return <Onboarding sb={sb} onDone={() => void load()} />
-  return <StoreProvider key={remote.org.id} remote={remote}>{children}</StoreProvider>
+  return <StoreProvider key={`${remote.org.id}-${remote.org.role}`} remote={remote}>{children}</StoreProvider>
 }
 
 /** Signs the user in when the app has a server; otherwise runs on this device with sample data. */

@@ -14,8 +14,8 @@ It is phone-first: every screen is designed to be used one-handed from a truck o
 - **Calendar** with a two-week day strip and an agenda of inspections, estimates, jobs and follow-ups.
 - **Settings:** company name, contact tags and lead sources.
 
-**Logins and sync:** with Supabase settings, users sign in, create or join a company with a
-join code, and see changes from teammates live. Without them, the app runs on one device with
+**Logins and sync:** with Supabase settings, users sign in, create a company or join one from an
+invite link, and see changes from teammates live. Without them, the app runs on one device with
 sample data. See [docs/SETUP.md](docs/SETUP.md).
 
 ## Phase 2 (in progress)
@@ -28,7 +28,21 @@ sample data. See [docs/SETUP.md](docs/SETUP.md).
 - **Price list:** a starter roofing price list (per square, linear foot, each or job) that each
   company edits in Settings.
 
-Next: invoices, Stripe payments, QuickBooks, and subscription billing for selling SimpleCRM.
+## Build plan phase 1: logins, roles and the safety net
+
+- **10 roles** (Owner, Admin, Office manager, Sales manager, Salesperson, Production manager,
+  Crew lead, Crew member, Bookkeeper, Subcontractor), enforced by the database. Crew and
+  subcontractors never see prices.
+- **Invites:** owners and admins invite people by email with a role; the link works once and
+  expires in 7 days. Owners and admins change roles or remove people; there's always an owner.
+- **Recycle bin:** deletes go to a bin for 90 days (owners and admins restore), then a nightly job
+  removes them. Nobody can hard-delete customers, deals, appointments or proposals.
+- **Signed proposals** are never deleted; an owner or admin can void one with a reason.
+- **Change log:** every add, edit, delete, restore and void is recorded with who and when, shown as
+  Activity on customers and deals. The log can't be edited.
+- In the preview, Settings has a "Preview the app as" role switcher.
+
+The full plan is in the build plan doc; next is phase 2 (customers, properties and the pipeline).
 
 ## Run it
 

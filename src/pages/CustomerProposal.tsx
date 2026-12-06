@@ -15,7 +15,7 @@ function View({ p, respond, demo }: { p: PublicProposal; respond: Respond; demo?
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [declining, setDeclining] = useState(false)
-  const open = p.status === 'sent' || p.status === 'viewed'
+  const open = !p.voided && (p.status === 'sent' || p.status === 'viewed')
 
   const run = async (res: Parameters<Respond>[0]) => {
     setBusy(true)
@@ -37,7 +37,10 @@ function View({ p, respond, demo }: { p: PublicProposal; respond: Respond; demo?
         number={p.number} title={p.title} date={p.sentAt ?? undefined} lines={p.lines} taxRate={p.taxRate}
         discount={p.discount} terms={p.terms}
       />
-      {p.status === 'accepted' && (
+      {p.voided && (
+        <div className="answer"><h2>This proposal is no longer active</h2><p>Contact {p.companyName} with any questions.</p></div>
+      )}
+      {p.status === 'accepted' && !p.voided && (
         <div className="answer ok">
           <h2>Accepted. Thank you!</h2>
           <p>Signed by {p.signerName}{p.acceptedAt && ` on ${new Date(p.acceptedAt).toLocaleDateString('en-US', { dateStyle: 'long' })}`}. {p.companyName} will be in touch to schedule the work.</p>
@@ -89,6 +92,7 @@ function LocalCustomer({ token }: { token: string }) {
     discount: p.discount, terms: p.terms ?? null, sentAt: p.sentAt ?? null, acceptedAt: p.acceptedAt ?? null,
     declinedAt: p.declinedAt ?? null, signerName: p.signerName ?? null, signature: p.signature ?? null,
     companyName: db.settings.companyName, customerName: contact?.name ?? '', jobAddress: deal?.address || contact?.address || null,
+    voided: !!p.voidedAt,
   }
   return <View p={pub} demo respond={async (res) => respondToProposalLocally?.(token, res)} />
 }

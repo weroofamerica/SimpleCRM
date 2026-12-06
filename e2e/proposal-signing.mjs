@@ -30,6 +30,7 @@ const token = await p.evaluate(() => document.querySelector('.link-box').textCon
 await p.goto(url + '#/p/' + token)
 await p.waitForSelector('canvas')
 await p.type('input[autocomplete=name]', 'Priya Shah')
+await p.$eval('canvas', (el) => el.scrollIntoView({ block: 'center' }))
 const box = await (await p.$('canvas')).boundingBox()
 await p.mouse.move(box.x + 30, box.y + 80)
 await p.mouse.down()

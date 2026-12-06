@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { ChipPicker, ConfirmButton, Empty, Field, Header, Section } from '../components/ui'
+import { Activity } from '../components/Activity'
+import { ChipPicker, Empty, Field, Header, Section, TrashButton } from '../components/ui'
 import { newId, useStore } from '../data/store'
 import { STAGES, kindLabel, proposalLabel, proposalStatusLabel, proposalTotals, stageLabel, type Contact, type Deal, type DealStage } from '../data/types'
 import { mapHref, money, plural, telHref, timeAgo } from '../format'
 import { back, go } from '../router'
 
 export function DealPipeline({ stage }: { stage?: DealStage }) {
-  const { db } = useStore()
+  const { db, can } = useStore()
   const current: DealStage = stage ?? 'new'
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()
@@ -30,7 +31,7 @@ export function DealPipeline({ stage }: { stage?: DealStage }) {
           </a>
         ))}
       </div>
-      <p className="subtotal">{plural(deals.length, 'deal')} · {money(total)}</p>
+      <p className="subtotal">{plural(deals.length, 'deal')}{can('money.read') && <> · {money(total)}</>}</p>
       {deals.length === 0 ? <Empty>No deals in {stageLabel(current)}.</Empty> : (
         <div className="cards">
           {deals.map((d) => {
@@ -40,7 +41,7 @@ export function DealPipeline({ stage }: { stage?: DealStage }) {
               <article key={d.id} className="card">
                 <a className="card-head" href={`#/deals/${d.id}`}>
                   <strong>{c?.name ?? 'Unknown contact'}</strong>
-                  <span className="card-value">{money(d.value)}</span>
+                  {can('money.read') && <span className="card-value">{money(d.value)}</span>}
                 </a>
                 <a className="card-title" href={`#/deals/${d.id}`}>{d.title}</a>
                 <div className="actions">
@@ -61,24 +62,19 @@ export function DealPipeline({ stage }: { stage?: DealStage }) {
 }
 
 export function DealDetail({ id }: { id: string }) {
-  const { db, moveDeal, deleteDeal } = useStore()
+  const { db, moveDeal, can } = useStore()
   const d = db.deals.find((x) => x.id === id)
-  if (!d) return <><Header title="Deal" onBack /><Empty>This deal was deleted.</Empty></>
+  if (!d) return <><Header title="Deal" onBack /><Empty>This deal isn't here. It may have been deleted.</Empty></>
   const c = db.contacts.find((x) => x.id === d.contactId)
   const address = d.address || c?.address
   const appts = db.appointments.filter((a) => a.dealId === d.id).sort((a, b) => a.start.localeCompare(b.start))
   const proposals = db.proposals.filter((p) => p.dealId === d.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
-  const remove = () => {
-    deleteDeal(d.id)
-    go('/deals')
-  }
-
   return (
     <>
-      <Header title={d.title} onBack action={<a href={`#/deals/${d.id}/edit`}>Edit</a>} />
+      <Header title={d.title} onBack action={can('crm.write') ? <a href={`#/deals/${d.id}/edit`}>Edit</a> : undefined} />
       <div className="pad">
-        <p className="big-value">{money(d.value)}</p>
+        {can('money.read') && <p className="big-value">{money(d.value)}</p>}
         {c && <p><a href={`#/contacts/${c.id}`}>{c.name}</a></p>}
         <div className="actions">
           {c?.phone && <a className="btn call" href={telHref(c.phone)}>Call</a>}
@@ -89,7 +85,7 @@ export function DealDetail({ id }: { id: string }) {
       <Section title="Stage">
         <div className="stage-picker">
           {STAGES.map((s) => (
-            <button key={s.id} className={`stage-tab s-${s.id} ${d.stage === s.id ? 'on' : ''}`} onClick={() => moveDeal(d.id, s.id)}>
+            <button key={s.id} className={`stage-tab s-${s.id} ${d.stage === s.id ? 'on' : ''}`} disabled={!can('crm.write')} onClick={() => moveDeal(d.id, s.id)}>
               {s.label}
             </button>
           ))}
@@ -104,21 +100,21 @@ export function DealDetail({ id }: { id: string }) {
         </dl>
         {d.notes && <p className="notes">{d.notes}</p>}
       </div>
-      <Section title="Proposals" action={<a href={`#/proposals/new/${d.id}`}>+ New proposal</a>}>
+      {can('money.read') && <Section title="Proposals" action={can('proposal.write') ? <a href={`#/proposals/new/${d.id}`}>+ New proposal</a> : undefined}>
         {proposals.length === 0 ? <Empty>No proposal yet.</Empty> : (
           <ul className="list">
             {proposals.map((p) => (
               <li key={p.id}>
                 <a className="row" href={`#/proposals/${p.id}`}>
-                  <span className="row-main"><strong>{proposalLabel(p)}</strong><small>{proposalStatusLabel(p.status)}</small></span>
+                  <span className="row-main"><strong>{proposalLabel(p)}</strong><small>{p.voidedAt ? 'Void' : proposalStatusLabel(p.status)}</small></span>
                   <span className="row-value">{money(proposalTotals(p).total)}</span>
                 </a>
               </li>
             ))}
           </ul>
         )}
-      </Section>
-      <Section title="Appointments" action={<a href={`#/calendar/new/deal/${d.id}`}>+ Schedule</a>}>
+      </Section>}
+      <Section title="Appointments" action={can('schedule.write') ? <a href={`#/calendar/new/deal/${d.id}`}>+ Schedule</a> : undefined}>
         {appts.length === 0 ? <Empty>None scheduled.</Empty> : (
           <ul className="list">
             {appts.map((a) => (
@@ -134,7 +130,8 @@ export function DealDetail({ id }: { id: string }) {
           </ul>
         )}
       </Section>
-      <div className="pad"><ConfirmButton label="Delete deal" confirmLabel="Tap again to delete" onConfirm={remove} /></div>
+      <Activity dealId={d.id} />
+      <div className="pad"><TrashButton kind="deal" id={d.id} label="Delete deal" onDone={() => go('/deals')} /></div>
     </>
   )
 }

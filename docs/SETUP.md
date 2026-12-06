@@ -1,22 +1,82 @@
-# Setting up SimpleCRM with logins and sync
+# Putting SimpleCRM online
 
-Without these steps the app runs on one device with sample data. With them, everyone on the
-team signs in and sees the same data, and changes show up on other phones within a second or two.
+These steps take about 30 minutes. You do them once. After that, everyone on the team signs in
+from their phone and sees the same data, and changes show up on other phones within a second or two.
 
-## 1. Create the database (Supabase, free to start)
+Without these steps the app runs on one device with sample data (that's the preview).
 
-1. Go to [supabase.com](https://supabase.com), sign up, and create a new project.
-   Pick the region closest to you (for Kentucky, East US). Save the database password somewhere safe.
-2. In the project, open **SQL Editor** and run each file in [`supabase/migrations`](../supabase/migrations)
-   in order: paste the whole file, press **Run**, then the next one
-   (`0001_init.sql`, then `0002_proposals.sql`).
-3. Open **Authentication > URL Configuration** and set **Site URL** to where the app will live
-   (for example `https://simplecrm.vercel.app`). Password-reset and confirmation emails link there.
-4. Open **Project Settings > API** and copy the **Project URL** and the **anon public** key.
-   The anon key is meant to be public; the security rules in the SQL file are what protect the data.
-   Never put the **service_role** key in the app.
+You'll create two accounts: **Supabase** (the database, logins and file storage) and **Vercel**
+(the web address the app lives at). Both are in your company's name.
 
-## 2. Run it
+## 1. Create the database (Supabase)
+
+1. Go to [supabase.com](https://supabase.com) and sign up.
+2. Create an organization, then pick the **Pro** plan ($25/month). The free plan pauses projects
+   after a week without use, which isn't OK for a business app.
+3. Create a new project. Name it `simplecrm`. Pick the region closest to you (for Kentucky,
+   **East US (North Virginia)**). Save the database password in your password manager.
+4. In the project, open **SQL Editor**. Run each file from the
+   [`supabase/migrations`](../supabase/migrations) folder, in order: open the file on GitHub,
+   copy all of it, paste it into a new query, press **Run**, and wait for "Success". Then the next one.
+   1. `0001_init.sql`
+   2. `0002_proposals.sql`
+   3. `0003_roles_bin_log.sql`
+5. Check that the nightly recycle-bin cleanup is scheduled. In SQL Editor, run:
+   `select jobname, schedule from cron.job;`
+   You should see `simplecrm-purge-recycle-bin`. If you get an error instead, open
+   **Database > Extensions**, turn on **pg_cron**, and run the last block of `0003_roles_bin_log.sql`
+   (it starts with `-- Empty the recycle bin`) again.
+
+## 2. Put the app online (Vercel)
+
+1. Go to [vercel.com](https://vercel.com) and sign up with your GitHub account.
+2. Choose **Add New > Project** and import the GitHub repo `weroofamerica/SimpleCRM`.
+3. Before deploying, open **Environment Variables** and add these two, copied from Supabase
+   (**Project Settings > API**):
+   - `VITE_SUPABASE_URL`: the **Project URL**
+   - `VITE_SUPABASE_ANON_KEY`: the **anon public** key
+
+   The anon key is meant to be public; the database rules are what protect the data.
+   **Never** use the `service_role` key anywhere in the app.
+4. Press **Deploy**. When it finishes, Vercel shows the app's web address, something like
+   `https://simplecrm-xxxx.vercel.app`. Copy it.
+5. Vercel's free plan is for personal projects, so switch the team to **Pro** ($20/month)
+   under **Settings > Billing** before your team relies on it.
+
+## 3. Connect the two
+
+In Supabase, open **Authentication > URL Configuration**:
+
+1. Set **Site URL** to the Vercel web address from step 2.
+2. Under **Redirect URLs**, add the same address followed by `/**`
+   (for example `https://simplecrm-xxxx.vercel.app/**`). This lets sign-up, password-reset and
+   invite links come back to the app.
+
+## 4. Sign in and set up the company
+
+1. On your phone, open the web address. Choose **Create an account** with your email and a password.
+2. Supabase emails you a confirmation link. Open it on the same phone.
+3. Enter the company name. You're the **Owner**. Your price list starts with 11 roofing items to edit.
+4. To put the app on your home screen: in Safari, tap **Share > Add to Home Screen**
+   (on Android Chrome, **⋮ > Add to Home screen**).
+
+## 5. Invite your team
+
+1. Open **Settings > Team**. Enter the person's email, pick their role, and tap **Create invite link**.
+2. Send them the link with **Text** or **Email**. The link works once and expires in 7 days.
+3. They open the link on their phone, create an account with that same email, confirm it, and tap
+   **Join**. They show up under **People**, where you can change their role or remove them.
+
+Supabase's built-in email sender is for small volumes: a few emails an hour. That's fine for
+setting up a team. In phase 4 we connect a proper email service for proposals and reminders.
+
+## The "done" test for phase 1
+
+- You and a test teammate sign in on two phones and see the same customers.
+- A teammate with the **Crew member** role sees no prices, customers or deals, only "Your jobs".
+- Delete a deal, then find it in **Settings > Recycle bin** and restore it.
+
+## For developers
 
 ```sh
 cp .env.example .env.local   # paste the URL and anon key into it
@@ -24,24 +84,9 @@ npm install
 npm run dev
 ```
 
-## 3. Put it online (Vercel, free to start)
-
-1. At [vercel.com](https://vercel.com), import the GitHub repo `weroofamerica/simplecrm`.
-2. Add the environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-3. Deploy. On a phone, open the site and use **Share > Add to Home Screen** so it opens like an app.
-
-## How the team works
-
-- The first person to sign up creates the company and becomes its owner.
-- Everyone else creates an account and enters the company's **join code**, shown in Settings.
-- Each company only ever sees its own data. This is enforced by the database
-  (row-level security), not just by the app.
-
-## Checking the database rules
-
-`supabase/tests/run.sh` builds the schema on a local Postgres 16 and checks that outsiders
-see nothing, teammates see everything, deletes clean up related records, customers can only
-reach a sent proposal through its link, and a signed proposal can't be edited afterwards.
-
-`e2e/proposal-signing.mjs` drives the on-device build in headless Chrome: it creates a proposal
-from the price list, sends it, signs it as the customer, and checks the deal moved to Won.
+- `supabase/tests/run.sh` builds the schema on a throwaway local Postgres 16 and checks the rules:
+  outsiders see nothing; each role sees and changes only what it should; invites work once, for the
+  right email, before they expire; deletes go to the recycle bin and come back together; signed
+  proposals can only be voided; the 90-day purge; and the change log can't be edited.
+- `e2e/proposal-signing.mjs` and `e2e/phase1-roles-bin.mjs` drive the on-device build in headless
+  Chrome: signing a proposal, the change log, the recycle bin, voiding, and each role's view.

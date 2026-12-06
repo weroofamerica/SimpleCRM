@@ -79,5 +79,7 @@ export function seedDb(): Db {
       { id: 'a3', title: 'Estimate leak repair', kind: 'estimate', start: at(1, 9), durationMin: 45, contactId: 'c4', dealId: 'd4', location: '9 Hilltop Ct' },
       { id: 'a4', title: 'Building B coating, day 1', kind: 'job', start: at(3, 7), durationMin: 480, contactId: 'c5', dealId: 'd5' },
     ],
+    bin: [],
+    activity: [],
   }
 }

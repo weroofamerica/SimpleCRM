@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ConfirmButton, Empty, Field, Header } from '../components/ui'
+import { Empty, Field, Header, TrashButton } from '../components/ui'
 import { newId, useStore } from '../data/store'
 import { APPOINTMENT_KINDS, kindLabel, type Appointment, type AppointmentKind } from '../data/types'
 import { dayHeading, dayKey, mapHref, timeOfDay, toLocalInput } from '../format'
@@ -66,19 +66,15 @@ export function CalendarView() {
 }
 
 export function AppointmentDetail({ id }: { id: string }) {
-  const { db, deleteAppointment } = useStore()
+  const { db, can } = useStore()
   const a = db.appointments.find((x) => x.id === id)
-  if (!a) return <><Header title="Appointment" onBack /><Empty>This appointment was deleted.</Empty></>
+  if (!a) return <><Header title="Appointment" onBack /><Empty>This appointment isn't here. It may have been deleted.</Empty></>
   const c = db.contacts.find((x) => x.id === a.contactId)
   const deal = db.deals.find((x) => x.id === a.dealId)
   const end = new Date(new Date(a.start).getTime() + a.durationMin * 60_000)
-  const remove = () => {
-    deleteAppointment(a.id)
-    go('/calendar')
-  }
   return (
     <>
-      <Header title={a.title} onBack action={<a href={`#/calendar/${a.id}/edit`}>Edit</a>} />
+      <Header title={a.title} onBack action={can('schedule.write') ? <a href={`#/calendar/${a.id}/edit`}>Edit</a> : undefined} />
       <div className="pad">
         <dl className="facts">
           <dt>Type</dt><dd>{kindLabel(a.kind)}</dd>
@@ -88,7 +84,7 @@ export function AppointmentDetail({ id }: { id: string }) {
           {a.location && <><dt>Where</dt><dd><a href={mapHref(a.location)} target="_blank" rel="noreferrer">{a.location}</a></dd></>}
         </dl>
         {a.notes && <p className="notes">{a.notes}</p>}
-        <ConfirmButton label="Delete appointment" confirmLabel="Tap again to delete" onConfirm={remove} />
+        <TrashButton kind="appointment" id={a.id} label="Delete appointment" onDone={() => go('/calendar')} />
       </div>
     </>
   )

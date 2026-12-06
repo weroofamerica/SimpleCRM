@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useStore } from '../data/store'
+import type { BinKind } from '../data/types'
 import { back } from '../router'
 
 export function Header({ title, onBack, action }: { title: string; onBack?: boolean; action?: ReactNode }) {
@@ -70,5 +72,23 @@ export function ConfirmButton({ label, confirmLabel, onConfirm }: { label: strin
     <button type="button" className={`btn danger wide ${armed ? 'armed' : ''}`} onClick={() => (armed ? onConfirm() : setArmed(true))}>
       {armed ? confirmLabel : label}
     </button>
+  )
+}
+
+/** Delete that moves the record to the recycle bin. Shown only to roles allowed to delete it.
+ *  If the record can't be deleted (a signed proposal), explains why instead. */
+export function TrashButton({ kind, id, label, extra, onDone }: { kind: BinKind; id: string; label: string; extra?: string; onDone: () => void }) {
+  const { trash, can } = useStore()
+  const [error, setError] = useState<string>()
+  if (!can(kind === 'proposal' ? 'proposal.trash' : 'crm.trash')) return null
+  return (
+    <>
+      {error && <p className="error">{error}</p>}
+      <ConfirmButton label={label} confirmLabel={extra ?? 'Tap again to move it to the recycle bin'} onConfirm={() => {
+        const why = trash(kind, id)
+        if (why) setError(why)
+        else onDone()
+      }} />
+    </>
   )
 }

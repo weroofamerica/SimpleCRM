@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { ChipPicker, ConfirmButton, Empty, Field, Header, Section } from '../components/ui'
+import { Activity } from '../components/Activity'
+import { ChipPicker, Empty, Field, Header, Section, TrashButton } from '../components/ui'
 import { newId, useStore } from '../data/store'
 import { stageLabel, type Contact, type ContactKind } from '../data/types'
 import { mapHref, money, telHref, timeAgo } from '../format'
@@ -44,20 +45,15 @@ export function ContactList() {
 }
 
 export function ContactDetail({ id }: { id: string }) {
-  const { db, deleteContact } = useStore()
+  const { db, can } = useStore()
   const c = db.contacts.find((x) => x.id === id)
-  if (!c) return <><Header title="Contact" onBack /><Empty>This contact was deleted.</Empty></>
+  if (!c) return <><Header title="Contact" onBack /><Empty>This contact isn't here. It may have been deleted.</Empty></>
   const deals = db.deals.filter((d) => d.contactId === c.id)
   const appts = db.appointments.filter((a) => a.contactId === c.id).sort((a, b) => b.start.localeCompare(a.start))
 
-  const remove = () => {
-    deleteContact(c.id)
-    go('/contacts')
-  }
-
   return (
     <>
-      <Header title={c.name} onBack action={<a href={`#/contacts/${c.id}/edit`}>Edit</a>} />
+      <Header title={c.name} onBack action={can('crm.write') ? <a href={`#/contacts/${c.id}/edit`}>Edit</a> : undefined} />
       <div className="pad">
         <div className="actions">
           {c.phone && <a className="btn call" href={telHref(c.phone)}>Call</a>}
@@ -77,14 +73,14 @@ export function ContactDetail({ id }: { id: string }) {
         {c.notes && <p className="notes">{c.notes}</p>}
       </div>
 
-      <Section title="Deals" action={<a href={`#/deals/new/${c.id}`}>+ New deal</a>}>
+      <Section title="Deals" action={can('crm.write') ? <a href={`#/deals/new/${c.id}`}>+ New deal</a> : undefined}>
         {deals.length === 0 ? <Empty>No deals yet.</Empty> : (
           <ul className="list">
             {deals.map((d) => (
               <li key={d.id}>
                 <a className="row" href={`#/deals/${d.id}`}>
                   <span className="row-main"><strong>{d.title}</strong><small>{stageLabel(d.stage)}</small></span>
-                  <span className="row-value">{money(d.value)}</span>
+                  {can('money.read') && <span className="row-value">{money(d.value)}</span>}
                 </a>
               </li>
             ))}
@@ -92,7 +88,7 @@ export function ContactDetail({ id }: { id: string }) {
         )}
       </Section>
 
-      <Section title="Appointments" action={<a href={`#/calendar/new/contact/${c.id}`}>+ Schedule</a>}>
+      <Section title="Appointments" action={can('schedule.write') ? <a href={`#/calendar/new/contact/${c.id}`}>+ Schedule</a> : undefined}>
         {appts.length === 0 ? <Empty>None scheduled.</Empty> : (
           <ul className="list">
             {appts.map((a) => (
@@ -108,7 +104,11 @@ export function ContactDetail({ id }: { id: string }) {
           </ul>
         )}
       </Section>
-      <div className="pad"><ConfirmButton label="Delete contact" confirmLabel={deals.length ? `Tap again to delete with ${deals.length} deal(s)` : 'Tap again to delete'} onConfirm={remove} /></div>
+      <Activity contactId={c.id} />
+      <div className="pad">
+        <TrashButton kind="contact" id={c.id} label="Delete customer" onDone={() => go('/contacts')}
+          extra={deals.length ? `Tap again to move them and ${deals.length} deal(s) to the recycle bin` : undefined} />
+      </div>
     </>
   )
 }

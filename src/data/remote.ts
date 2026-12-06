@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Appointment, CatalogItem, Contact, Db, Deal, Proposal, ProposalLine, ProposalStatus, Settings } from './types'
+import type { Role } from './roles'
+import type {
+  ActivityEntry, Appointment, BinEntry, BinKind, CatalogItem, Contact, Db, Deal, Proposal, ProposalLine, ProposalStatus, Settings,
+} from './types'
 
 /* Row shapes as stored in Postgres (snake_case). */
 interface ContactRow {
@@ -14,8 +17,10 @@ interface AppointmentRow {
   id: string; org_id: string; title: string; kind: Appointment['kind']; start_at: string; duration_min: number
   contact_id: string | null; deal_id: string | null; location: string | null; notes: string | null
 }
+/** Recycle-bin columns on contacts, deals, appointments and proposals. */
+interface Trashable { deleted_at?: string | null; trash_batch?: string | null }
 interface OrgRow {
-  id: string; name: string; join_code: string; contact_tags: string[]; lead_sources: string[]
+  id: string; name: string; contact_tags: string[]; lead_sources: string[]
   default_tax_rate: number | string; proposal_terms: string
 }
 interface CatalogRow { id: string; org_id: string; name: string; category: string; unit: string; unit_price: number | string; description: string | null }
@@ -23,7 +28,7 @@ interface ProposalRow {
   id: string; org_id: string; deal_id: string; number: number | null; title: string; status: ProposalStatus
   lines: ProposalLine[]; tax_rate: number | string; discount: number | string; terms: string | null; public_token: string
   created_at: string; sent_at: string | null; viewed_at: string | null; accepted_at: string | null; declined_at: string | null
-  signer_name: string | null; signature: string | null
+  signer_name: string | null; signature: string | null; voided_at?: string | null; void_reason?: string | null
 }
 
 const u = <T,>(v: T | null) => v ?? undefined
@@ -65,6 +70,7 @@ const fromProposal = (r: ProposalRow): Proposal => ({
   taxRate: Number(r.tax_rate), discount: Number(r.discount), terms: u(r.terms), publicToken: r.public_token,
   createdAt: r.created_at, sentAt: u(r.sent_at), viewedAt: u(r.viewed_at), acceptedAt: u(r.accepted_at),
   declinedAt: u(r.declined_at), signerName: u(r.signer_name), signature: u(r.signature),
+  voidedAt: u(r.voided_at ?? null), voidReason: u(r.void_reason ?? null),
 })
 /** Staff never write the customer's response fields; only respond_to_proposal does. */
 const toProposal = (p: Proposal, org: string) => ({
@@ -77,7 +83,32 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data
 }
 
-export interface Org { id: string; name: string; joinCode: string }
+export interface Org { id: string; name: string; role: Role; userId: string; email: string }
+
+export interface Member { userId: string; email: string; role: Role; joinedAt: string }
+export interface Invite { id: string; email: string; role: Role; token: string; createdAt: string; expiresAt: string }
+export interface InviteInfo { companyName: string; email: string; role: Role; status: 'open' | 'used' | 'expired' | 'revoked' }
+
+interface ActivityRow {
+  id: number; at: string; actor_email: string | null; source: string; table_name: string; record_id: string; action: ActivityEntry['action']
+  contact_id: string | null; deal_id: string | null; label: string | null; changes: Record<string, unknown>
+}
+const fromActivity = (r: ActivityRow): ActivityEntry => ({
+  id: String(r.id), at: r.at, who: r.source === 'customer' ? 'Customer' : r.source === 'system' ? 'SimpleCRM' : r.actor_email ?? 'Someone',
+  action: r.action, table: r.table_name, recordId: r.record_id, contactId: u(r.contact_id), dealId: u(r.deal_id),
+  label: u(r.label), changes: r.changes ?? {},
+})
+
+/** Splits rows into live records and recycle-bin entries (one entry per delete). */
+function splitTrash<R extends Trashable, T>(rows: R[], map: (r: R) => T) {
+  const live: T[] = []
+  const trashed: { batch: string; at: string; item: T }[] = []
+  for (const r of rows) {
+    if (r.deleted_at && r.trash_batch) trashed.push({ batch: r.trash_batch, at: r.deleted_at, item: map(r) })
+    else if (!r.deleted_at) live.push(map(r))
+  }
+  return { live, trashed }
+}
 
 /** Server-side data access for one company. All calls are scoped by org_id and protected by row-level security. */
 export class Remote {
@@ -88,18 +119,24 @@ export class Remote {
     this.org = org
   }
 
-  static async myOrgs(sb: SupabaseClient): Promise<Org[]> {
-    const rows = check(await sb.from('organizations').select('id, name, join_code').order('created_at'))
-    return (rows as Pick<OrgRow, 'id' | 'name' | 'join_code'>[]).map((r) => ({ id: r.id, name: r.name, joinCode: r.join_code }))
+  /** The company this user belongs to (a person belongs to one company), or undefined. */
+  static async myOrg(sb: SupabaseClient, userId: string, email: string): Promise<Org | undefined> {
+    const rows = check(await sb.from('memberships').select('role, organizations(id, name)').eq('user_id', userId)) as unknown as
+      { role: Role; organizations: { id: string; name: string } | null }[]
+    const r = rows[0]
+    return r?.organizations ? { id: r.organizations.id, name: r.organizations.name, role: r.role, userId, email } : undefined
+  }
+  static async getInvite(sb: SupabaseClient, token: string): Promise<InviteInfo | null> {
+    return check(await sb.rpc('get_invite', { invite_token: token })) as InviteInfo | null
+  }
+  static async acceptInvite(sb: SupabaseClient, token: string): Promise<void> {
+    check(await sb.rpc('accept_invite', { invite_token: token }))
   }
   /** Creates the company and gives it a starter price list. */
   static async createOrg(sb: SupabaseClient, name: string, catalog: CatalogItem[]): Promise<void> {
     const orgId = check(await sb.rpc('create_organization', { org_name: name })) as string
     const rows = catalog.map((c) => toCatalog({ ...c, id: `${orgId.slice(0, 8)}-${c.id}` }, orgId))
     check(await sb.from('catalog_items').insert(rows))
-  }
-  static async joinOrg(sb: SupabaseClient, code: string): Promise<void> {
-    check(await sb.rpc('join_organization', { code }))
   }
 
   async load(): Promise<Db> {
@@ -113,26 +150,50 @@ export class Remote {
       this.sb.from('proposals').select('*').eq('org_id', id),
     ])
     const o = check(org) as OrgRow
+    const c = splitTrash(check(contacts) as (ContactRow & Trashable)[], fromContact)
+    const d = splitTrash(check(deals) as (DealRow & Trashable)[], fromDeal)
+    const a = splitTrash(check(appts) as (AppointmentRow & Trashable)[], fromAppt)
+    const p = splitTrash(check(proposals) as (ProposalRow & Trashable)[], fromProposal)
+
+    // Group what's in the bin by delete. The main record is the customer, else the deal, else what's left.
+    const bin = new Map<string, BinEntry>()
+    const entry = (batch: string, at: string) => {
+      let e = bin.get(batch)
+      if (!e) bin.set(batch, (e = { batch, kind: 'appointment', label: '', deletedAt: at, contacts: [], deals: [], appointments: [], proposals: [] }))
+      return e
+    }
+    for (const x of p.trashed) entry(x.batch, x.at).proposals.push(x.item)
+    for (const x of a.trashed) entry(x.batch, x.at).appointments.push(x.item)
+    for (const x of d.trashed) entry(x.batch, x.at).deals.push(x.item)
+    for (const x of c.trashed) entry(x.batch, x.at).contacts.push(x.item)
+    for (const e of bin.values()) {
+      const [kind, label]: [BinKind, string] = e.contacts[0] ? ['contact', e.contacts[0].name]
+        : e.deals[0] ? ['deal', e.deals[0].title]
+        : e.proposals[0] ? ['proposal', e.proposals[0].title]
+        : ['appointment', e.appointments[0]?.title ?? '']
+      e.kind = kind
+      e.label = label
+    }
+
     return {
       version: 1,
       settings: {
         companyName: o.name, contactTags: o.contact_tags, leadSources: o.lead_sources,
         defaultTaxRate: Number(o.default_tax_rate), proposalTerms: o.proposal_terms,
       },
-      contacts: (check(contacts) as ContactRow[]).map(fromContact),
-      deals: (check(deals) as DealRow[]).map(fromDeal),
-      appointments: (check(appts) as AppointmentRow[]).map(fromAppt),
+      contacts: c.live,
+      deals: d.live,
+      appointments: a.live,
       catalog: (check(catalog) as CatalogRow[]).map(fromCatalog),
-      proposals: (check(proposals) as ProposalRow[]).map(fromProposal),
+      proposals: p.live,
+      bin: [...bin.values()].sort((x, y) => y.deletedAt.localeCompare(x.deletedAt)),
+      activity: [],
     }
   }
 
   async upsertContact(c: Contact) { check(await this.sb.from('contacts').upsert(toContact(c, this.org.id))) }
-  async deleteContact(id: string) { check(await this.sb.from('contacts').delete().eq('id', id)) }
   async upsertDeal(d: Deal) { check(await this.sb.from('deals').upsert(toDeal(d, this.org.id))) }
-  async deleteDeal(id: string) { check(await this.sb.from('deals').delete().eq('id', id)) }
   async upsertAppointment(a: Appointment) { check(await this.sb.from('appointments').upsert(toAppt(a, this.org.id))) }
-  async deleteAppointment(id: string) { check(await this.sb.from('appointments').delete().eq('id', id)) }
   async updateSettings(s: Settings) {
     check(await this.sb.from('organizations')
       .update({
@@ -144,7 +205,37 @@ export class Remote {
   async upsertCatalogItem(c: CatalogItem) { check(await this.sb.from('catalog_items').upsert(toCatalog(c, this.org.id))) }
   async deleteCatalogItem(id: string) { check(await this.sb.from('catalog_items').delete().eq('id', id)) }
   async upsertProposal(p: Proposal) { check(await this.sb.from('proposals').upsert(toProposal(p, this.org.id))) }
-  async deleteProposal(id: string) { check(await this.sb.from('proposals').delete().eq('id', id)) }
+
+  /** Moves a record, and what belongs to it, to the recycle bin. */
+  async trash(kind: BinKind, id: string) { check(await this.sb.rpc('trash_record', { kind, record_id: id })) }
+  async restore(batch: string) { check(await this.sb.rpc('restore_batch', { batch })) }
+  async voidProposal(id: string, reason: string) { check(await this.sb.rpc('void_proposal', { proposal_id: id, reason })) }
+
+  /** Change log for one customer or one deal, newest first. */
+  async activity(filter: { contactId?: string; dealId?: string }): Promise<ActivityEntry[]> {
+    let q = this.sb.from('activity_log').select('*').eq('org_id', this.org.id).order('id', { ascending: false }).limit(200)
+    if (filter.contactId) q = q.eq('contact_id', filter.contactId)
+    if (filter.dealId) q = q.eq('deal_id', filter.dealId)
+    return (check(await q) as ActivityRow[]).map(fromActivity)
+  }
+
+  async members(): Promise<Member[]> {
+    const rows = check(await this.sb.from('memberships').select('user_id, email, role, created_at').eq('org_id', this.org.id).order('created_at')) as
+      { user_id: string; email: string | null; role: Role; created_at: string }[]
+    return rows.map((r) => ({ userId: r.user_id, email: r.email ?? '', role: r.role, joinedAt: r.created_at }))
+  }
+  async openInvites(): Promise<Invite[]> {
+    const rows = check(await this.sb.from('invites').select('id, email, role, token, created_at, expires_at')
+      .eq('org_id', this.org.id).is('accepted_at', null).is('revoked_at', null).order('created_at', { ascending: false })) as
+      { id: string; email: string; role: Role; token: string; created_at: string; expires_at: string }[]
+    return rows.map((r) => ({ id: r.id, email: r.email, role: r.role, token: r.token, createdAt: r.created_at, expiresAt: r.expires_at }))
+  }
+  async createInvite(email: string, role: Role): Promise<string> {
+    return check(await this.sb.rpc('create_invite', { org: this.org.id, invite_email: email, invite_role: role })) as string
+  }
+  async revokeInvite(id: string) { check(await this.sb.rpc('revoke_invite', { invite_id: id })) }
+  async setRole(userId: string, role: Role) { check(await this.sb.rpc('set_member_role', { org: this.org.id, member: userId, new_role: role })) }
+  async removeMember(userId: string) { check(await this.sb.rpc('remove_member', { org: this.org.id, member: userId })) }
 
   /** Calls onChange whenever a teammate changes this company's data. Returns an unsubscribe function. */
   subscribe(onChange: () => void): () => void {
@@ -167,6 +258,7 @@ export interface PublicProposal {
   number: number | null; title: string; status: ProposalStatus; lines: ProposalLine[]; taxRate: number; discount: number
   terms: string | null; sentAt: string | null; acceptedAt: string | null; declinedAt: string | null
   signerName: string | null; signature: string | null; companyName: string; customerName: string; jobAddress: string | null
+  voided?: boolean
 }
 
 export async function getPublicProposal(sb: SupabaseClient, token: string): Promise<PublicProposal | null> {

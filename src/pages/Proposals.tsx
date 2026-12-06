@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ProposalDocument } from '../components/ProposalDocument'
-import { ConfirmButton, Empty, Field, Header, Section } from '../components/ui'
+import { Empty, Field, Header, Section, TrashButton } from '../components/ui'
 import { newId, useStore } from '../data/store'
 import {
   PROPOSAL_STATUSES, proposalLabel, proposalStatusLabel, proposalTotals,
@@ -9,8 +9,27 @@ import {
 import { customerLink, money, money2, secretToken, timeAgo } from '../format'
 import { back, go } from '../router'
 
-function StatusBadge({ status }: { status: ProposalStatus }) {
+function StatusBadge({ status, voided }: { status: ProposalStatus; voided?: boolean }) {
+  if (voided) return <span className="badge st-void">Void</span>
   return <span className={`badge st-${status}`}>{proposalStatusLabel(status)}</span>
+}
+
+/** Signed proposals are never deleted. An owner or admin can void one, with a reason that goes in the change log. */
+function VoidProposal({ id }: { id: string }) {
+  const { voidProposal } = useStore()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  if (!open) return <button className="btn danger wide" onClick={() => setOpen(true)}>Void this signed proposal</button>
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) voidProposal(id, reason.trim()) }}>
+      <Field label="Why is it being voided? *"><input required autoFocus value={reason} placeholder="e.g. Customer cancelled the job" onChange={(e) => setReason(e.target.value)} /></Field>
+      <p className="muted">The proposal and signature stay on file, marked Void. This can't be undone.</p>
+      <div className="actions">
+        <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>
+        <button className="btn danger armed">Void proposal</button>
+      </div>
+    </form>
+  )
 }
 
 export function ProposalList({ status }: { status?: ProposalStatus }) {
@@ -47,7 +66,7 @@ export function ProposalList({ status }: { status?: ProposalStatus }) {
                 </span>
                 <span className="row-end">
                   <span className="row-value">{money(proposalTotals(p).total)}</span>
-                  <StatusBadge status={p.status} />
+                  <StatusBadge status={p.status} voided={!!p.voidedAt} />
                 </span>
               </a>
             </li>
@@ -59,10 +78,10 @@ export function ProposalList({ status }: { status?: ProposalStatus }) {
 }
 
 export function ProposalDetail({ id }: { id: string }) {
-  const { db, upsertProposal, deleteProposal } = useStore()
+  const { db, upsertProposal, can } = useStore()
   const [copied, setCopied] = useState(false)
   const p = db.proposals.find((x) => x.id === id)
-  if (!p) return <><Header title="Proposal" onBack /><Empty>This proposal was deleted.</Empty></>
+  if (!p) return <><Header title="Proposal" onBack /><Empty>This proposal isn't here. It may have been deleted.</Empty></>
   const deal = db.deals.find((d) => d.id === p.dealId)
   const contact = db.contacts.find((c) => c.id === deal?.contactId)
   const link = customerLink(p.publicToken)
@@ -86,10 +105,11 @@ export function ProposalDetail({ id }: { id: string }) {
 
   return (
     <>
-      <Header title={proposalLabel(p)} onBack action={!answered ? <a href={`#/proposals/${p.id}/edit`}>Edit</a> : undefined} />
+      <Header title={proposalLabel(p)} onBack action={!answered && can('proposal.write') ? <a href={`#/proposals/${p.id}/edit`}>Edit</a> : undefined} />
       <div className="pad">
+        {p.voidedAt && <p className="void-note">Voided {timeAgo(p.voidedAt)}: {p.voidReason}</p>}
         <div className="status-line">
-          <StatusBadge status={p.status} />
+          <StatusBadge status={p.status} voided={!!p.voidedAt} />
           <span className="muted">
             {p.status === 'draft' && 'Not sent yet'}
             {p.status === 'sent' && p.sentAt && `Sent ${timeAgo(p.sentAt)}, not opened yet`}
@@ -101,7 +121,7 @@ export function ProposalDetail({ id }: { id: string }) {
         {contact && <p>For <a href={`#/contacts/${contact.id}`}>{contact.name}</a>{deal && <> · <a href={`#/deals/${deal.id}`}>{deal.title}</a></>}</p>}
       </div>
 
-      {!answered && (
+      {!answered && can('proposal.write') && (
         <Section title={p.status === 'draft' ? 'Send to customer' : 'Customer link'}>
           <div className="pad-x">
             <p className="link-box">{link}</p>
@@ -136,7 +156,9 @@ export function ProposalDetail({ id }: { id: string }) {
         )}
       </Section>
       <div className="pad">
-        <ConfirmButton label="Delete proposal" confirmLabel="Tap again to delete" onConfirm={() => { deleteProposal(p.id); go(deal ? `/deals/${deal.id}` : '/proposals') }} />
+        {p.status === 'accepted'
+          ? !p.voidedAt && can('proposal.void') && <VoidProposal id={p.id} />
+          : <TrashButton kind="proposal" id={p.id} label="Delete proposal" onDone={() => go(deal ? `/deals/${deal.id}` : '/proposals')} />}
       </div>
     </>
   )
@@ -173,7 +195,7 @@ function CatalogPicker({ items, onPick, onClose }: { items: CatalogItem[]; onPic
 }
 
 export function ProposalEditor({ id, dealId }: { id?: string; dealId?: string }) {
-  const { db, upsertProposal } = useStore()
+  const { db, upsertProposal, can } = useStore()
   const existing = id ? db.proposals.find((x) => x.id === id) : undefined
   const deal = db.deals.find((d) => d.id === (existing?.dealId ?? dealId))
   const [p, setP] = useState<Proposal>(
@@ -186,6 +208,7 @@ export function ProposalEditor({ id, dealId }: { id?: string; dealId?: string })
   const [picking, setPicking] = useState(false)
   const [error, setError] = useState<string>()
 
+  if (!can('proposal.write')) return <><Header title="Proposal" onBack /><Empty>Your role can't create or edit proposals.</Empty></>
   if (!deal) return <><Header title="Proposal" onBack /><Empty>Open a deal first, then create its proposal.</Empty></>
   if (existing && (existing.status === 'accepted' || existing.status === 'declined')) {
     return <><Header title="Proposal" onBack /><Empty>The customer already answered this proposal, so it can't be changed.</Empty></>

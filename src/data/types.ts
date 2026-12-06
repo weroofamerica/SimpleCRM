@@ -88,6 +88,9 @@ export interface Proposal {
   declinedAt?: string
   signerName?: string
   signature?: string // PNG data URL
+  /** Signed proposals can't be deleted, only voided (owner or admin, with a reason). */
+  voidedAt?: string
+  voidReason?: string
 }
 
 export interface Settings {
@@ -98,6 +101,37 @@ export interface Settings {
   proposalTerms: string
 }
 
+export type BinKind = 'contact' | 'deal' | 'appointment' | 'proposal'
+
+/** One delete: the record and everything that went to the recycle bin with it. */
+export interface BinEntry {
+  batch: string
+  kind: BinKind
+  label: string
+  deletedAt: string
+  contacts: Contact[]
+  deals: Deal[]
+  appointments: Appointment[]
+  proposals: Proposal[]
+}
+
+export type ActivityAction = 'added' | 'changed' | 'deleted' | 'restored' | 'voided' | 'purged' | 'removed'
+
+/** One line of the change log, shown as Activity. */
+export interface ActivityEntry {
+  id: string
+  at: string
+  who: string
+  action: ActivityAction
+  table: string
+  recordId: string
+  contactId?: string
+  dealId?: string
+  label?: string
+  /** added: new values; changed: { field: [old, new] }; deleted: old values */
+  changes: Record<string, unknown>
+}
+
 export interface Db {
   version: 1
   contacts: Contact[]
@@ -106,6 +140,10 @@ export interface Db {
   catalog: CatalogItem[]
   proposals: Proposal[]
   settings: Settings
+  /** Recycle bin: only loaded for owners and admins. */
+  bin: BinEntry[]
+  /** Change log kept on the device in preview mode. Online, Activity is read from the server. */
+  activity: ActivityEntry[]
 }
 
 export const PROPOSAL_STATUSES: { id: ProposalStatus; label: string }[] = [

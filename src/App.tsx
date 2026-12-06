@@ -2,8 +2,13 @@ import { Layout } from './components/Layout'
 import { PROPOSAL_STATUSES, STAGES, type DealStage, type ProposalStatus } from './data/types'
 import { AppointmentDetail, AppointmentForm, CalendarView } from './pages/Calendar'
 import { ContactDetail, ContactForm, ContactList } from './pages/Contacts'
-import { Dashboard } from './pages/Dashboard'
-import { AuthGate } from './pages/Auth'
+import { Dashboard, FieldHome } from './pages/Dashboard'
+import { RecycleBin } from './pages/RecycleBin'
+import { TeamPage } from './pages/Team'
+import { Empty, Header } from './components/ui'
+import { isFieldRole } from './data/roles'
+import { useStore } from './data/store'
+import { AuthGate, rememberInvite } from './pages/Auth'
 import { CatalogForm, CatalogList } from './pages/Catalog'
 import { CustomerProposalPage } from './pages/CustomerProposal'
 import { DealDetail, DealForm, DealPipeline } from './pages/Deals'
@@ -11,25 +16,35 @@ import { ProposalDetail, ProposalEditor, ProposalList } from './pages/Proposals'
 import { SettingsPage } from './pages/Settings'
 import { useRoute } from './router'
 
+const NoAccess = ({ section }: { section: string }) => (
+  <Layout section={section}><Header title="Not available" onBack /><Empty>Your role doesn't have access to this.</Empty></Layout>
+)
+
 function Routes() {
   const [section = '', a, b, c] = useRoute()
+  const { role, can } = useStore()
+
+  // Crew and subcontractors only see their own jobs (and Settings).
+  if (isFieldRole(role) && section !== 'settings') return <Layout section=""><FieldHome /></Layout>
+  if (['contacts', 'deals', 'calendar'].includes(section) && !can('crm.read')) return <NoAccess section={section} />
+  if (section === 'proposals' && !can('money.read')) return <NoAccess section={section} />
 
   switch (section) {
     case 'contacts':
       if (a === 'new') return <Layout section="contacts"><ContactForm /></Layout>
       if (a && b === 'edit') return <Layout section="contacts"><ContactForm id={a} /></Layout>
       if (a) return <Layout section="contacts"><ContactDetail id={a} /></Layout>
-      return <Layout section="contacts" fab={{ label: 'New contact', href: '#/contacts/new' }}><ContactList /></Layout>
+      return <Layout section="contacts" fab={{ label: 'New contact', href: '#/contacts/new', perm: 'crm.write' }}><ContactList /></Layout>
 
     case 'deals': {
       if (a === 'new') return <Layout section="deals"><DealForm contactId={b} /></Layout>
       if (a === 'stage') {
         const stage = STAGES.some((s) => s.id === b) ? (b as DealStage) : undefined
-        return <Layout section="deals" fab={{ label: 'New lead', href: '#/deals/new' }}><DealPipeline key={stage} stage={stage} /></Layout>
+        return <Layout section="deals" fab={{ label: 'New lead', href: '#/deals/new', perm: 'crm.write' }}><DealPipeline key={stage} stage={stage} /></Layout>
       }
       if (a && b === 'edit') return <Layout section="deals"><DealForm id={a} /></Layout>
       if (a) return <Layout section="deals"><DealDetail id={a} /></Layout>
-      return <Layout section="deals" fab={{ label: 'New lead', href: '#/deals/new' }}><DealPipeline /></Layout>
+      return <Layout section="deals" fab={{ label: 'New lead', href: '#/deals/new', perm: 'crm.write' }}><DealPipeline /></Layout>
     }
 
     case 'calendar':
@@ -42,7 +57,7 @@ function Routes() {
       }
       if (a && b === 'edit') return <Layout section="calendar"><AppointmentForm id={a} /></Layout>
       if (a) return <Layout section="calendar"><AppointmentDetail id={a} /></Layout>
-      return <Layout section="calendar" fab={{ label: 'New appointment', href: '#/calendar/new' }}><CalendarView /></Layout>
+      return <Layout section="calendar" fab={{ label: 'New appointment', href: '#/calendar/new', perm: 'schedule.write' }}><CalendarView /></Layout>
 
     case 'proposals': {
       if (a === 'new') return <Layout section="proposals"><ProposalEditor dealId={b} /></Layout>
@@ -59,10 +74,12 @@ function Routes() {
       if (a === 'catalog' && b === 'new') return <Layout section="settings"><CatalogForm /></Layout>
       if (a === 'catalog' && b) return <Layout section="settings"><CatalogForm id={b} /></Layout>
       if (a === 'catalog') return <Layout section="settings"><CatalogList /></Layout>
+      if (a === 'team') return <Layout section="settings"><TeamPage /></Layout>
+      if (a === 'bin') return <Layout section="settings"><RecycleBin /></Layout>
       return <Layout section="settings"><SettingsPage /></Layout>
 
     default:
-      return <Layout section="" fab={{ label: 'New lead', href: '#/deals/new' }}><Dashboard /></Layout>
+      return <Layout section="" fab={{ label: 'New lead', href: '#/deals/new', perm: 'crm.write' }}><Dashboard /></Layout>
   }
 }
 
@@ -70,6 +87,12 @@ export default function App() {
   const [section, token] = useRoute()
   // A customer's proposal link is public: it skips sign-in and the staff app.
   if (section === 'p' && token) return <CustomerProposalPage token={token} />
+  // A team invite link: remember it through sign-up, then continue to the app.
+  if (section === 'invite' && token) {
+    rememberInvite(token)
+    window.location.replace('#/')
+    return null
+  }
   return (
     <AuthGate>
       <Routes />

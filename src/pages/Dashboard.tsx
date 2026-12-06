@@ -1,12 +1,29 @@
 import { Header, Section, Empty } from '../components/ui'
+import { roleLabel } from '../data/roles'
 import { useStore } from '../data/store'
 import { STAGES, kindLabel } from '../data/types'
 import { dayKey, daysSince, money, plural, timeOfDay } from '../format'
 
 const FOLLOW_UP_DAYS = 3
 
+/** Crew and subcontractors see only the jobs they're assigned to. Jobs arrive in phase 5. */
+export function FieldHome() {
+  const { db, role } = useStore()
+  return (
+    <>
+      <Header title={db.settings.companyName} action={<a className="icon-btn" href="#/settings" aria-label="Settings">⚙</a>} />
+      <div className="field-home">
+        <h2>Your jobs</h2>
+        <p className="card">No jobs assigned to you yet. When the office puts you on a job, it shows up here with the address and the work to do.</p>
+        <p className="muted">Signed in as {roleLabel(role)}.</p>
+      </div>
+    </>
+  )
+}
+
 export function Dashboard() {
-  const { db } = useStore()
+  const { db, can } = useStore()
+  const showMoney = can('money.read')
   const contactName = (id?: string) => db.contacts.find((c) => c.id === id)?.name ?? ''
 
   const today = dayKey(new Date())
@@ -36,12 +53,12 @@ export function Dashboard() {
       <Header title={db.settings.companyName} action={<a className="icon-btn" href="#/settings" aria-label="Settings">⚙</a>} />
       <div className="stats">
         <a className="stat" href="#/deals">
-          <span className="stat-value">{money(pipelineValue)}</span>
-          <span className="stat-label">Open pipeline · {plural(open.length, 'deal')}</span>
+          <span className="stat-value">{showMoney ? money(pipelineValue) : open.length}</span>
+          <span className="stat-label">Open pipeline{showMoney && <> · {plural(open.length, 'deal')}</>}</span>
         </a>
         <a className="stat" href="#/deals/stage/won">
-          <span className="stat-value">{money(wonThisMonth.reduce((n, d) => n + d.value, 0))}</span>
-          <span className="stat-label">Sold this month · {wonThisMonth.length}</span>
+          <span className="stat-value">{showMoney ? money(wonThisMonth.reduce((n, d) => n + d.value, 0)) : wonThisMonth.length}</span>
+          <span className="stat-label">Sold this month{showMoney && <> · {wonThisMonth.length}</>}</span>
         </a>
         <a className="stat" href="#/deals/stage/new">
           <span className="stat-value">{newLeads.length}</span>
@@ -53,7 +70,7 @@ export function Dashboard() {
         </div>
       </div>
 
-      <Section title="Today" action={<a href="#/calendar/new">+ Add</a>}>
+      <Section title="Today" action={can('schedule.write') ? <a href="#/calendar/new">+ Add</a> : undefined}>
         {todays.length === 0 ? (
           <Empty>Nothing scheduled today.</Empty>
         ) : (
@@ -85,7 +102,7 @@ export function Dashboard() {
                     <strong>{contactName(d.contactId)}</strong>
                     <small>{d.title} · sent {daysSince(d.stageChangedAt)} days ago</small>
                   </span>
-                  <span className="row-value">{money(d.value)}</span>
+                  {showMoney && <span className="row-value">{money(d.value)}</span>}
                 </a>
               </li>
             ))}
@@ -101,7 +118,7 @@ export function Dashboard() {
               <li key={s.id}>
                 <a className="row" href={`#/deals/stage/${s.id}`}>
                   <span className="row-main"><strong>{s.label}</strong><small>{plural(ds.length, 'deal')}</small></span>
-                  <span className="row-value">{money(ds.reduce((n, d) => n + d.value, 0))}</span>
+                  {showMoney && <span className="row-value">{money(ds.reduce((n, d) => n + d.value, 0))}</span>}
                 </a>
               </li>
             )

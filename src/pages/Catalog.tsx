@@ -6,14 +6,14 @@ import { money2 } from '../format'
 import { back } from '../router'
 
 export function CatalogList() {
-  const { db } = useStore()
+  const { db, can } = useStore()
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()
   const items = db.catalog.filter((c) => !needle || `${c.name} ${c.category}`.toLowerCase().includes(needle))
   const categories = [...new Set(items.map((c) => c.category))].sort()
   return (
     <>
-      <Header title="Price list" onBack action={<a href="#/settings/catalog/new">Add</a>} />
+      <Header title="Price list" onBack action={can('settings') ? <a href="#/settings/catalog/new">Add</a> : undefined} />
       <div className="pad"><input className="search" type="search" placeholder="Search items…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {items.length === 0 && <Empty>No items yet.</Empty>}
       {categories.map((cat) => (
@@ -22,7 +22,7 @@ export function CatalogList() {
           <ul className="list">
             {items.filter((c) => c.category === cat).sort((a, b) => a.name.localeCompare(b.name)).map((c) => (
               <li key={c.id}>
-                <a className="row" href={`#/settings/catalog/${c.id}`}>
+                <a className="row" href={can('settings') ? `#/settings/catalog/${c.id}` : undefined}>
                   <span className="row-main"><strong>{c.name}</strong></span>
                   <span className="row-value">{money2(c.unitPrice)} <small className="muted">/ {c.unit}</small></span>
                 </a>
@@ -36,7 +36,7 @@ export function CatalogList() {
 }
 
 export function CatalogForm({ id }: { id?: string }) {
-  const { db, upsertCatalogItem, deleteCatalogItem } = useStore()
+  const { db, upsertCatalogItem, deleteCatalogItem, can } = useStore()
   const existing = id ? db.catalog.find((c) => c.id === id) : undefined
   const [c, setC] = useState<CatalogItem>(existing ?? { id: newId(), name: '', category: 'Roofing', unit: 'each', unitPrice: 0 })
   const set = <K extends keyof CatalogItem>(k: K, v: CatalogItem[K]) => setC((x) => ({ ...x, [k]: v }))
@@ -47,6 +47,7 @@ export function CatalogForm({ id }: { id?: string }) {
     upsertCatalogItem({ ...c, name: c.name.trim(), category: c.category.trim() || 'Other', unit: c.unit.trim() || 'each' })
     back()
   }
+  if (!can('settings')) return <><Header title="Price list" onBack /><Empty>Only owners and admins can change the price list.</Empty></>
   return (
     <>
       <Header title={existing ? 'Edit item' : 'New item'} onBack />
