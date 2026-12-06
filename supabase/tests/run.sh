@@ -7,7 +7,10 @@ P="psql -v ON_ERROR_STOP=1 -q"
 $P -c "drop database if exists simplecrm_test" -c "create database simplecrm_test"
 $P -d simplecrm_test -f supabase-stub.sql 2>/dev/null
 for f in ../migrations/*.sql; do $P -d simplecrm_test -f "$f"; done
-PGOPTIONS="-c test.org=00000000-0000-0000-0000-000000000000" $P -d simplecrm_test -f security.sql | grep -q 'all checks passed'
+export PGOPTIONS="-c test.org=00000000-0000-0000-0000-000000000000"
+$P -d simplecrm_test -f security.sql | tee /dev/stderr | grep -q 'all checks passed'
 echo "Security checks passed"
 $P -d simplecrm_test -f proposals.sql | tee /dev/stderr | grep -q 'all proposal checks passed'
 echo "Proposal checks passed"
+$P -d simplecrm_test -f roles.sql | tee /dev/stderr | grep -q 'all role checks passed'
+echo "Role, recycle bin and change log checks passed"
