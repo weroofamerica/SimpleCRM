@@ -49,10 +49,53 @@ export interface Appointment {
   notes?: string
 }
 
+export interface CatalogItem {
+  id: string
+  name: string
+  category: string
+  unit: string // e.g. "sq", "ln ft", "each", "job"
+  unitPrice: number
+  description?: string
+}
+
+export interface ProposalLine {
+  id: string
+  description: string
+  qty: number
+  unit: string
+  unitPrice: number
+}
+
+export type ProposalStatus = 'draft' | 'sent' | 'viewed' | 'accepted' | 'declined'
+
+export interface Proposal {
+  id: string
+  dealId: string
+  /** Assigned by the server in synced mode; may be missing until the first save comes back. */
+  number?: number
+  title: string
+  status: ProposalStatus
+  lines: ProposalLine[]
+  taxRate: number // percent, applied to the subtotal after discount
+  discount: number // dollars off the subtotal
+  terms?: string
+  /** Secret part of the customer's link. Anyone with the link can view and sign. */
+  publicToken: string
+  createdAt: string
+  sentAt?: string
+  viewedAt?: string
+  acceptedAt?: string
+  declinedAt?: string
+  signerName?: string
+  signature?: string // PNG data URL
+}
+
 export interface Settings {
   companyName: string
   contactTags: string[]
   leadSources: string[]
+  defaultTaxRate: number
+  proposalTerms: string
 }
 
 export interface Db {
@@ -60,8 +103,29 @@ export interface Db {
   contacts: Contact[]
   deals: Deal[]
   appointments: Appointment[]
+  catalog: CatalogItem[]
+  proposals: Proposal[]
   settings: Settings
 }
+
+export const PROPOSAL_STATUSES: { id: ProposalStatus; label: string }[] = [
+  { id: 'draft', label: 'Draft' },
+  { id: 'sent', label: 'Sent' },
+  { id: 'viewed', label: 'Viewed' },
+  { id: 'accepted', label: 'Accepted' },
+  { id: 'declined', label: 'Declined' },
+]
+export const proposalStatusLabel = (s: ProposalStatus) => PROPOSAL_STATUSES.find((x) => x.id === s)?.label ?? s
+
+export function proposalTotals(p: Pick<Proposal, 'lines' | 'taxRate' | 'discount'>) {
+  const round = (n: number) => Math.round(n * 100) / 100
+  const subtotal = round(p.lines.reduce((n, l) => n + l.qty * l.unitPrice, 0))
+  const discount = round(Math.min(Math.max(p.discount, 0), subtotal))
+  const tax = round(((subtotal - discount) * Math.max(p.taxRate, 0)) / 100)
+  return { subtotal, discount, tax, total: round(subtotal - discount + tax) }
+}
+
+export const proposalLabel = (p: Pick<Proposal, 'number' | 'title'>) => (p.number ? `#${p.number} ${p.title}` : p.title)
 
 export const STAGES: { id: DealStage; label: string; open: boolean }[] = [
   { id: 'new', label: 'New lead', open: true },

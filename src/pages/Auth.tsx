@@ -2,6 +2,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Field } from '../components/ui'
 import { Remote, type Org } from '../data/remote'
+import { defaultCatalog } from '../data/seed'
 import { StoreProvider } from '../data/store'
 import { supabase } from '../data/supabase'
 
@@ -113,7 +114,7 @@ function Onboarding({ sb, onDone }: { sb: SupabaseClient; onDone: () => void }) 
   }
   return (
     <Shell title="Set up your company">
-      <form className="form" onSubmit={(e) => run(e, () => Remote.createOrg(sb, name))}>
+      <form className="form" onSubmit={(e) => run(e, () => Remote.createOrg(sb, name, defaultCatalog()))}>
         <Field label="Company name"><input required value={name} placeholder="e.g. Roofing America" onChange={(e) => setName(e.target.value)} /></Field>
         <button className="btn primary wide" disabled={busy}>Create company</button>
       </form>

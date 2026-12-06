@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ChipPicker, ConfirmButton, Empty, Field, Header, Section } from '../components/ui'
 import { newId, useStore } from '../data/store'
-import { STAGES, kindLabel, stageLabel, type Contact, type Deal, type DealStage } from '../data/types'
+import { STAGES, kindLabel, proposalLabel, proposalStatusLabel, proposalTotals, stageLabel, type Contact, type Deal, type DealStage } from '../data/types'
 import { mapHref, money, plural, telHref, timeAgo } from '../format'
 import { back, go } from '../router'
 
@@ -67,6 +67,7 @@ export function DealDetail({ id }: { id: string }) {
   const c = db.contacts.find((x) => x.id === d.contactId)
   const address = d.address || c?.address
   const appts = db.appointments.filter((a) => a.dealId === d.id).sort((a, b) => a.start.localeCompare(b.start))
+  const proposals = db.proposals.filter((p) => p.dealId === d.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
   const remove = () => {
     deleteDeal(d.id)
@@ -103,6 +104,20 @@ export function DealDetail({ id }: { id: string }) {
         </dl>
         {d.notes && <p className="notes">{d.notes}</p>}
       </div>
+      <Section title="Proposals" action={<a href={`#/proposals/new/${d.id}`}>+ New proposal</a>}>
+        {proposals.length === 0 ? <Empty>No proposal yet.</Empty> : (
+          <ul className="list">
+            {proposals.map((p) => (
+              <li key={p.id}>
+                <a className="row" href={`#/proposals/${p.id}`}>
+                  <span className="row-main"><strong>{proposalLabel(p)}</strong><small>{proposalStatusLabel(p.status)}</small></span>
+                  <span className="row-value">{money(proposalTotals(p).total)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
       <Section title="Appointments" action={<a href={`#/calendar/new/deal/${d.id}`}>+ Schedule</a>}>
         {appts.length === 0 ? <Empty>None scheduled.</Empty> : (
           <ul className="list">

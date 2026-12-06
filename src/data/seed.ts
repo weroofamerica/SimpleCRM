@@ -1,4 +1,4 @@
-import type { Db } from './types'
+import type { CatalogItem, Db } from './types'
 
 const day = 86_400_000
 
@@ -8,6 +8,27 @@ function at(daysFromNow: number, hour: number, minute = 0): string {
   return d.toISOString()
 }
 const ago = (days: number) => new Date(Date.now() - days * day).toISOString()
+
+export const DEFAULT_TERMS =
+  'A 30% deposit is due when this proposal is accepted, and the balance is due when the work is complete. ' +
+  'Prices are good for 30 days. Rotted decking found during tear-off is replaced at $95 per sheet, with your approval first.'
+
+/** Starter price list. Every company edits it to their own prices. */
+export function defaultCatalog(): CatalogItem[] {
+  return [
+    { id: 'cat1', category: 'Roofing', name: 'Tear off existing shingles, 1 layer', unit: 'sq', unitPrice: 85 },
+    { id: 'cat2', category: 'Roofing', name: 'Architectural shingles, installed', unit: 'sq', unitPrice: 465 },
+    { id: 'cat3', category: 'Roofing', name: '3-tab shingles, installed', unit: 'sq', unitPrice: 395 },
+    { id: 'cat4', category: 'Roofing', name: 'Synthetic underlayment and ice and water shield', unit: 'job', unitPrice: 1450 },
+    { id: 'cat5', category: 'Roofing', name: 'Replace rotted decking (OSB sheet)', unit: 'each', unitPrice: 95 },
+    { id: 'cat6', category: 'Roofing', name: 'Ridge vent', unit: 'ln ft', unitPrice: 12 },
+    { id: 'cat7', category: 'Roofing', name: 'Drip edge', unit: 'ln ft', unitPrice: 4 },
+    { id: 'cat8', category: 'Repair', name: 'Leak repair', unit: 'job', unitPrice: 450 },
+    { id: 'cat9', category: 'Repair', name: 'Pipe boot replacement', unit: 'each', unitPrice: 175 },
+    { id: 'cat10', category: 'Gutters', name: 'Seamless 5-inch gutters', unit: 'ln ft', unitPrice: 11 },
+    { id: 'cat11', category: 'Other', name: 'Dumpster and cleanup', unit: 'job', unitPrice: 650 },
+  ]
+}
 
 /** Sample data so a new install has something to click through. All names are made up. */
 export function seedDb(): Db {
@@ -20,7 +41,23 @@ export function seedDb(): Db {
         'Google', 'Facebook', 'Word of Mouth', 'Angi', 'Yard Sign',
         'Repeat Customer', 'Website', 'Instagram', 'Storm Canvassing',
       ],
+      defaultTaxRate: 0,
+      proposalTerms: DEFAULT_TERMS,
     },
+    catalog: defaultCatalog(),
+    proposals: [
+      {
+        id: 'p1', dealId: 'd1', number: 1001, title: 'Full tear-off and re-roof', status: 'sent', publicToken: 'sampletoken1001',
+        taxRate: 0, discount: 400, terms: DEFAULT_TERMS, createdAt: ago(6), sentAt: ago(4),
+        lines: [
+          { id: 'l1', description: 'Tear off existing shingles, 1 layer', qty: 24, unit: 'sq', unitPrice: 85 },
+          { id: 'l2', description: 'Architectural shingles, installed', qty: 26, unit: 'sq', unitPrice: 465 },
+          { id: 'l3', description: 'Synthetic underlayment and ice and water shield', qty: 1, unit: 'job', unitPrice: 1450 },
+          { id: 'l4', description: 'Ridge vent', qty: 40, unit: 'ln ft', unitPrice: 12 },
+          { id: 'l5', description: 'Dumpster and cleanup', qty: 1, unit: 'job', unitPrice: 650 },
+        ],
+      },
+    ],
     contacts: [
       { id: 'c1', kind: 'person', name: 'Sample: Jordan Miles', phone: '(555) 201-4410', email: 'jordan@example.com', address: '118 Oak Ridge Dr', tags: ['Homeowner'], leadSource: 'Google', createdAt: ago(40) },
       { id: 'c2', kind: 'person', name: 'Sample: Priya Shah', phone: '(555) 201-7782', address: '42 Creekside Ln', tags: ['Homeowner'], leadSource: 'Yard Sign', createdAt: ago(12) },

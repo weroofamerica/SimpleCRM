@@ -18,7 +18,17 @@ It is phone-first: every screen is designed to be used one-handed from a truck o
 join code, and see changes from teammates live. Without them, the app runs on one device with
 sample data. See [docs/SETUP.md](docs/SETUP.md).
 
-Next is phase 2: proposals, invoices, Stripe and QuickBooks.
+## Phase 2 (in progress)
+
+- **Proposals:** line items from a price list or typed in, discount, tax and terms, numbered per
+  company (#1001, #1002, ...). Send by text, email or copied link.
+- **Customer page:** the customer opens the link without an account, sees the proposal, and
+  signs with a finger. Signing marks the proposal accepted and the deal Won. A signed proposal
+  is locked so it always matches what the customer signed.
+- **Price list:** a starter roofing price list (per square, linear foot, each or job) that each
+  company edits in Settings.
+
+Next: invoices, Stripe payments, QuickBooks, and subscription billing for selling SimpleCRM.
 
 ## Run it
 
@@ -33,6 +43,6 @@ npm run build:single  # whole app as one HTML file in dist-single/ (for previews
 
 - `src/data/` types, sample data, the store (React context), and the Supabase data layer (`remote.ts`)
 - `supabase/` database schema with security rules, and tests for them
-- `src/pages/` one file per area: Dashboard, Deals, Contacts, Calendar, Settings, Auth (sign-in and company setup)
+- `src/pages/` one file per area: Dashboard, Deals, Proposals, CustomerProposal (public page), Catalog, Contacts, Calendar, Settings, Auth
 - `src/components/` layout (top bar, bottom tabs, add button) and small UI pieces
 - `src/router.ts` a small hash router, so the app works as a single static file

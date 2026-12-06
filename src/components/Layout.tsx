@@ -4,6 +4,7 @@ import { useStore } from '../data/store'
 const TABS = [
   { path: '', label: 'Home', icon: '⌂' },
   { path: 'deals', label: 'Deals', icon: '↗' },
+  { path: 'proposals', label: 'Proposals', icon: '✎' },
   { path: 'contacts', label: 'Contacts', icon: '☺' },
   { path: 'calendar', label: 'Calendar', icon: '▦' },
 ]

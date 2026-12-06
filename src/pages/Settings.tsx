@@ -31,6 +31,8 @@ export function SettingsPage() {
   const { db, remote, resetSampleData, updateSettings: update } = useStore()
   // Typing the company name saves on blur, so each keystroke doesn't become a server write.
   const [name, setName] = useState(db.settings.companyName)
+  const [taxRate, setTaxRate] = useState(String(db.settings.defaultTaxRate))
+  const [terms, setTerms] = useState(db.settings.proposalTerms)
   return (
     <>
       <Header title="Settings" onBack />
@@ -39,6 +41,20 @@ export function SettingsPage() {
           <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== db.settings.companyName && update({ companyName: name.trim() })} />
         </Field>
       </div>
+      <Section title="Proposals">
+        <ul className="list">
+          <li><a className="row" href="#/settings/catalog"><span className="row-main"><strong>Price list</strong><small>{db.catalog.length} items you can add to proposals</small></span><span aria-hidden>›</span></a></li>
+        </ul>
+        <div className="form pad">
+          <Field label="Default tax rate (%)">
+            <input type="number" inputMode="decimal" min={0} step="any" value={taxRate} onChange={(e) => setTaxRate(e.target.value)}
+              onBlur={() => Number(taxRate) !== db.settings.defaultTaxRate && update({ defaultTaxRate: Math.max(0, Number(taxRate) || 0) })} />
+          </Field>
+          <Field label="Default terms">
+            <textarea rows={4} value={terms} onChange={(e) => setTerms(e.target.value)} onBlur={() => terms !== db.settings.proposalTerms && update({ proposalTerms: terms })} />
+          </Field>
+        </div>
+      </Section>
       <Section title="Contact tags"><ListEditor items={db.settings.contactTags} onChange={(v) => update({ contactTags: v })} /></Section>
       <Section title="Lead sources"><ListEditor items={db.settings.leadSources} onChange={(v) => update({ leadSources: v })} /></Section>
       {remote ? (

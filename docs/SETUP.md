@@ -7,8 +7,9 @@ team signs in and sees the same data, and changes show up on other phones within
 
 1. Go to [supabase.com](https://supabase.com), sign up, and create a new project.
    Pick the region closest to you (for Kentucky, East US). Save the database password somewhere safe.
-2. In the project, open **SQL Editor**, paste the whole of
-   [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql), and press **Run**.
+2. In the project, open **SQL Editor** and run each file in [`supabase/migrations`](../supabase/migrations)
+   in order: paste the whole file, press **Run**, then the next one
+   (`0001_init.sql`, then `0002_proposals.sql`).
 3. Open **Authentication > URL Configuration** and set **Site URL** to where the app will live
    (for example `https://simplecrm.vercel.app`). Password-reset and confirmation emails link there.
 4. Open **Project Settings > API** and copy the **Project URL** and the **anon public** key.
@@ -39,4 +40,8 @@ npm run dev
 ## Checking the database rules
 
 `supabase/tests/run.sh` builds the schema on a local Postgres 16 and checks that outsiders
-see nothing, teammates see everything, and deletes clean up related records.
+see nothing, teammates see everything, deletes clean up related records, customers can only
+reach a sent proposal through its link, and a signed proposal can't be edited afterwards.
+
+`e2e/proposal-signing.mjs` drives the on-device build in headless Chrome: it creates a proposal
+from the price list, sends it, signs it as the customer, and checks the deal moved to Won.
