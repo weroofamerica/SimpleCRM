@@ -60,6 +60,7 @@ export function SettingsPage() {
         <Section title="Company">
           <ul className="list">
             {can('team') && <li><a className="row" href="#/settings/team"><span className="row-main"><strong>Team</strong><small>Invite people and set their roles</small></span><span aria-hidden>›</span></a></li>}
+            {can('settings') && <li><a className="row" href="#/settings/email"><span className="row-main"><strong>Email</strong><small>Send invites from your own email address</small></span><span aria-hidden>›</span></a></li>}
             {can('bin') && <li><a className="row" href="#/settings/bin"><span className="row-main"><strong>Recycle bin</strong><small>{db.bin.length} deleted {db.bin.length === 1 ? 'item' : 'items'}, kept 90 days</small></span><span aria-hidden>›</span></a></li>}
           </ul>
         </Section>

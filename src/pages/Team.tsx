@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ConfirmButton, Empty, Field, Header, Section } from '../components/ui'
-import type { Invite, Member } from '../data/remote'
+import type { EmailAccount, Invite, Member } from '../data/remote'
 import { ROLES, mayAssign, roleLabel, type Role } from '../data/roles'
 import { useStore } from '../data/store'
 import { timeAgo } from '../format'
 
 const inviteLink = (token: string) => `${window.location.origin}${window.location.pathname}#/invite/${token}`
+/** Text links only work where there's a Messages app (phones and tablets). */
+const canText = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+export const profileHref = (email: string) => `#/settings/team/${encodeURIComponent(email.toLowerCase())}`
 
-function ShareInvite({ invite, company }: { invite: Pick<Invite, 'email' | 'role' | 'token'>; company: string }) {
+function ShareInvite({ invite, company, onEmail, busy }: {
+  invite: Pick<Invite, 'email' | 'role' | 'token'>; company: string; onEmail?: () => void; busy: boolean
+}) {
   const [copied, setCopied] = useState(false)
   const link = inviteLink(invite.token)
   const text = `You're invited to join ${company} on SimpleCRM as ${roleLabel(invite.role)}. Sign up with ${invite.email} here: ${link}`
@@ -15,11 +20,11 @@ function ShareInvite({ invite, company }: { invite: Pick<Invite, 'email' | 'role
     <div>
       <p className="link-box">{link}</p>
       <div className="actions">
-        <button className="btn primary" onClick={async () => {
+        {onEmail && <button className="btn primary" disabled={busy} onClick={onEmail}>Email it again</button>}
+        <button className="btn" onClick={async () => {
           try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { setCopied(false) }
         }}>{copied ? 'Copied' : 'Copy link'}</button>
-        <a className="btn" href={`sms:?&body=${encodeURIComponent(text)}`}>Text</a>
-        <a className="btn" href={`mailto:${invite.email}?subject=${encodeURIComponent(`Join ${company} on SimpleCRM`)}&body=${encodeURIComponent(text)}`}>Email</a>
+        {canText() && <a className="btn" href={`sms:?&body=${encodeURIComponent(text)}`}>Text</a>}
       </div>
     </div>
   )
@@ -34,13 +39,16 @@ export function TeamPage() {
   const [newRole, setNewRole] = useState<Role>('salesperson')
   const [created, setCreated] = useState<Pick<Invite, 'email' | 'role' | 'token'>>()
   const [busy, setBusy] = useState(false)
+  const [sender, setSender] = useState<EmailAccount | null>()
+  const [sentNote, setSentNote] = useState<string>()
 
   const load = useCallback(async () => {
     if (!remote) return
     try {
-      const [m, i] = await Promise.all([remote.members(), remote.openInvites()])
+      const [m, i, a] = await Promise.all([remote.members(), remote.openInvites(), remote.emailAccount()])
       setMembers(m)
       setInvites(i)
+      setSender(a)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
@@ -50,6 +58,7 @@ export function TeamPage() {
   const act = async (f: () => Promise<unknown>) => {
     setBusy(true)
     setError(undefined)
+    setSentNote(undefined)
     try {
       await f()
       await load()
@@ -70,6 +79,10 @@ export function TeamPage() {
     )
   }
 
+  const emailInvite = async (inviteId: string, to: string) => {
+    await remote.sendEmail({ kind: 'invite', inviteId })
+    setSentNote(`Invite emailed to ${to} from ${sender?.fromEmail}. It's saved on their profile.`)
+  }
   const invite = (e: FormEvent) => {
     e.preventDefault()
     const to = email.trim().toLowerCase()
@@ -77,6 +90,10 @@ export function TeamPage() {
       const token = await remote.createInvite(to, newRole)
       setCreated({ email: to, role: newRole, token })
       setEmail('')
+      if (sender) {
+        const id = await remote.inviteIdForToken(token)
+        if (id) await emailInvite(id, to)
+      }
     })
   }
   const assignable = ROLES.filter((r) => mayAssign(role, r.id))
@@ -93,12 +110,14 @@ export function TeamPage() {
               {assignable.map((r) => <option key={r.id} value={r.id}>{r.label}: {r.about}</option>)}
             </select>
           </Field>
-          <button className="btn primary wide" disabled={busy}>Create invite link</button>
+          <button className="btn primary wide" disabled={busy || sender === undefined}>{busy ? 'Sending…' : sender ? 'Send invite' : 'Create invite link'}</button>
+          {sender === null && <p className="muted">To email invites automatically, connect your email in <a className="person-link" href="#/settings/email">Settings › Email</a>.</p>}
         </form>
-        {created && (
+        {sentNote && <p className="notice" style={{ margin: '0 16px 12px' }}>{sentNote}</p>}
+        {created && !sender && (
           <div className="pad-x">
             <p className="notice">Invite ready for {created.email}. Send them this link. It works once and expires in 7 days.</p>
-            <ShareInvite invite={created} company={db.settings.companyName} />
+            <ShareInvite invite={created} company={db.settings.companyName} busy={busy} />
           </div>
         )}
       </Section>
@@ -111,7 +130,7 @@ export function TeamPage() {
               const manageable = !me && mayAssign(role, m.role)
               return (
                 <li key={m.userId} className="member-row">
-                  <span><strong>{m.email}</strong>{me && ' (you)'}</span>
+                  <span><a className="person-link" href={profileHref(m.email)}><strong>{m.email}</strong></a>{me && ' (you)'}</span>
                   {manageable ? (
                     <select aria-label={`Role for ${m.email}`} value={m.role} disabled={busy}
                       onChange={(e) => void act(() => remote.setRole(m.userId, e.target.value as Role))}>
@@ -132,9 +151,10 @@ export function TeamPage() {
           <ul className="list">
             {invites.map((i) => (
               <li key={i.id} className="member-row">
-                <span><strong>{i.email}</strong> <span className="role-pill">{roleLabel(i.role)}</span></span>
+                <span><a className="person-link" href={profileHref(i.email)}><strong>{i.email}</strong></a> <span className="role-pill">{roleLabel(i.role)}</span></span>
                 <small className="muted">Invited {timeAgo(i.createdAt)} · expires {new Date(i.expiresAt).toLocaleDateString('en-US', { dateStyle: 'medium' })}</small>
-                {new Date(i.expiresAt) > new Date() && <ShareInvite invite={i} company={db.settings.companyName} />}
+                {new Date(i.expiresAt) > new Date() && <ShareInvite invite={i} company={db.settings.companyName} busy={busy}
+                  onEmail={sender ? () => void act(() => emailInvite(i.id, i.email)) : undefined} />}
                 {mayAssign(role, i.role) && <ConfirmButton label="Cancel invite" confirmLabel="Tap again to cancel it" onConfirm={() => void act(() => remote.revokeInvite(i.id))} />}
               </li>
             ))}

@@ -26,3 +26,4 @@ dist-single
 
 .env
 .env.local
+dist-mock

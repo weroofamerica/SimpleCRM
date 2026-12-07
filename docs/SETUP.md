@@ -60,15 +60,31 @@ In Supabase, open **Authentication > URL Configuration**:
 4. To put the app on your home screen: in Safari, tap **Share > Add to Home Screen**
    (on Android Chrome, **⋮ > Add to Home screen**).
 
-## 5. Invite your team
+## 5. Send email from your own address
 
-1. Open **Settings > Team**. Enter the person's email, pick their role, and tap **Create invite link**.
-2. Send them the link with **Text** or **Email**. The link works once and expires in 7 days.
-3. They open the link on their phone, create an account with that same email, confirm it, and tap
+Invites (and later customer emails) send automatically from your own email, and every message is
+saved on the person's profile. One-time setup:
+
+1. **Add the email tables.** Supabase > **SQL Editor** > **New query**. Paste all of
+   `supabase/migrations/0004_email_messages.sql` and tap **Run**. It should say "Success".
+2. **Add the email sender.** Supabase > **Edge Functions** > **Deploy a new function** > **Via Editor**.
+   Name it exactly `send-email`. Delete the sample code, paste all of
+   `supabase/functions/send-email/index.ts`, and tap **Deploy function**. Leave "Verify JWT" on.
+3. **Connect your Gmail.** In SimpleCRM open **Settings > Email** and follow the 3 steps on screen
+   (turn on 2-Step Verification, create a Google app password named SimpleCRM, paste it).
+   SimpleCRM sends you a test email. Check that it arrived.
+
+## 6. Invite your team
+
+1. Open **Settings > Team**. Enter the person's email, pick their role, and tap **Send invite**.
+   The email goes out from your address. If it fails, the reason shows and **Email it again** retries.
+2. They open the link on their phone, create an account with that same email, confirm it, and tap
    **Join**. They show up under **People**, where you can change their role or remove them.
+3. Tap anyone's email to open their profile: every email sent to them is listed with the date,
+   who sent it, and the full message. Nobody can edit or delete that record.
 
-Supabase's built-in email sender is for small volumes: a few emails an hour. That's fine for
-setting up a team. In phase 4 we connect a proper email service for proposals and reminders.
+Supabase's built-in email sender (sign-up confirmations and password resets) is for small volumes:
+a few emails an hour. That's fine for setting up a team.
 
 ## The "done" test for phase 1
 

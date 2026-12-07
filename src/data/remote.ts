@@ -87,6 +87,11 @@ export interface Org { id: string; name: string; role: Role; userId: string; ema
 
 export interface Member { userId: string; email: string; role: Role; joinedAt: string }
 export interface Invite { id: string; email: string; role: Role; token: string; createdAt: string; expiresAt: string }
+export interface EmailAccount { fromEmail: string; fromName: string; connectedAt: string; lastError?: string; lastErrorAt?: string }
+export interface Message {
+  id: string; channel: 'email' | 'sms'; kind: 'invite' | 'test' | 'message'; from: string; to: string; subject?: string; body: string
+  status: 'sent' | 'failed'; error?: string; sentBy?: string; at: string
+}
 export interface InviteInfo { companyName: string; email: string; role: Role; status: 'open' | 'used' | 'expired' | 'revoked' }
 
 interface ActivityRow {
@@ -232,6 +237,38 @@ export class Remote {
   }
   async createInvite(email: string, role: Role): Promise<string> {
     return check(await this.sb.rpc('create_invite', { org: this.org.id, invite_email: email, invite_role: role })) as string
+  }
+  async emailAccount(): Promise<EmailAccount | null> {
+    const r = check(await this.sb.from('email_accounts').select('*').eq('org_id', this.org.id).maybeSingle()) as
+      { from_email: string; from_name: string; connected_at: string; last_error: string | null; last_error_at: string | null } | null
+    return r && { fromEmail: r.from_email, fromName: r.from_name, connectedAt: r.connected_at, lastError: u(r.last_error), lastErrorAt: u(r.last_error_at) }
+  }
+  async connectEmail(address: string, name: string, appPassword: string) {
+    check(await this.sb.rpc('connect_email', { org: this.org.id, address, display_name: name, app_password: appPassword }))
+  }
+  async disconnectEmail() { check(await this.sb.rpc('disconnect_email', { org: this.org.id })) }
+  /** Sends through the send-email function, which also saves the message to the record. */
+  async sendEmail(body: { kind: 'test' } | { kind: 'invite'; inviteId: string }): Promise<void> {
+    const appUrl = `${window.location.origin}${window.location.pathname}`
+    const { error } = await this.sb.functions.invoke('send-email', { body: { ...body, appUrl } })
+    if (!error) return
+    let msg = error.message
+    const ctx = (error as { context?: Response }).context
+    try { if (ctx && typeof ctx.json === 'function') msg = ((await ctx.json()) as { error?: string }).error ?? msg } catch { /* keep message */ }
+    if (/Failed to send a request|not found|404/i.test(msg)) msg = 'The email sender isn\'t set up on the server yet (send-email function). See the setup steps.'
+    throw new Error(msg)
+  }
+  async messagesTo(email: string): Promise<Message[]> {
+    const rows = check(await this.sb.from('messages').select('*').eq('org_id', this.org.id).eq('to_email', email.toLowerCase())
+      .order('created_at', { ascending: false }).limit(200)) as
+      { id: string; channel: Message['channel']; kind: Message['kind']; from_address: string; to_address: string; subject: string | null; body: string
+        status: Message['status']; error: string | null; sent_by_email: string | null; created_at: string }[]
+    return rows.map((r) => ({ id: r.id, channel: r.channel, kind: r.kind, from: r.from_address, to: r.to_address, subject: u(r.subject),
+      body: r.body, status: r.status, error: u(r.error), sentBy: u(r.sent_by_email), at: r.created_at }))
+  }
+  async inviteIdForToken(token: string): Promise<string | undefined> {
+    const r = check(await this.sb.from('invites').select('id').eq('token', token).maybeSingle()) as { id: string } | null
+    return r?.id
   }
   async revokeInvite(id: string) { check(await this.sb.rpc('revoke_invite', { invite_id: id })) }
   async setRole(userId: string, role: Role) { check(await this.sb.rpc('set_member_role', { org: this.org.id, member: userId, new_role: role })) }

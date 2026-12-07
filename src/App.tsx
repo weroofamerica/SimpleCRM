@@ -5,6 +5,8 @@ import { ContactDetail, ContactForm, ContactList } from './pages/Contacts'
 import { Dashboard, FieldHome } from './pages/Dashboard'
 import { RecycleBin } from './pages/RecycleBin'
 import { TeamPage } from './pages/Team'
+import { PersonPage } from './pages/Person'
+import { EmailSettings } from './pages/EmailSettings'
 import { Empty, Header } from './components/ui'
 import { isFieldRole } from './data/roles'
 import { useStore } from './data/store'
@@ -74,6 +76,8 @@ function Routes() {
       if (a === 'catalog' && b === 'new') return <Layout section="settings"><CatalogForm /></Layout>
       if (a === 'catalog' && b) return <Layout section="settings"><CatalogForm id={b} /></Layout>
       if (a === 'catalog') return <Layout section="settings"><CatalogList /></Layout>
+      if (a === 'team' && b) return <Layout section="settings"><PersonPage email={decodeURIComponent(b).toLowerCase()} /></Layout>
+      if (a === 'email') return <Layout section="settings"><EmailSettings /></Layout>
       if (a === 'team') return <Layout section="settings"><TeamPage /></Layout>
       if (a === 'bin') return <Layout section="settings"><RecycleBin /></Layout>
       return <Layout section="settings"><SettingsPage /></Layout>

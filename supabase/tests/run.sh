@@ -14,3 +14,5 @@ $P -d simplecrm_test -f proposals.sql | tee /dev/stderr | grep -q 'all proposal 
 echo "Proposal checks passed"
 $P -d simplecrm_test -f roles.sql | tee /dev/stderr | grep -q 'all role checks passed'
 echo "Role, recycle bin and change log checks passed"
+$P -d simplecrm_test -f email.sql | tee /dev/stderr | grep -q 'all email checks passed'
+echo "Email and message record checks passed"

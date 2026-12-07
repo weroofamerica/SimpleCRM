@@ -281,3 +281,14 @@ input::placeholder, textarea::placeholder { color: #3b4554; }
 input, select, textarea, option, button { color: var(--text); }
 select, option { background-color: #fff; }
 .btn.primary, .btn.call, .btn.map, .btn.danger.armed, .stage-tab.on, .chip.on, .day.on { color: #fff; }
+
+/* Email settings, profiles and the communication record */
+.steps { padding-left: 20px; margin: 8px 0; line-height: 1.5; }
+.steps a, .person-link { color: var(--blue); font-weight: 700; }
+.person-link { text-decoration: underline; }
+.person-head h2 { margin: 12px 0 4px; font-size: 18px; overflow-wrap: anywhere; }
+.message-row { padding: 10px 16px; border-bottom: 2px solid var(--border); }
+.message-row summary { cursor: pointer; display: grid; gap: 4px; list-style: none; }
+.message-row summary::-webkit-details-marker { display: none; }
+.msg-top { display: flex; gap: 6px; }
+.msg-body { white-space: pre-wrap; font: inherit; background: #fff; border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 8px 0 0; overflow-wrap: anywhere; }
