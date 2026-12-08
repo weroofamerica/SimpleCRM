@@ -69,7 +69,8 @@ function SignIn({ sb }: { sb: SupabaseClient }) {
         const { error } = await sb.auth.signInWithPassword({ email, password })
         if (error) throw error
       } else if (mode === 'up') {
-        const back = invite.token ? `${window.location.origin}/#/invite/${invite.token}` : window.location.origin
+        // The invite rides in the query string: Supabase adds the sign-in to the #, so the # must stay free.
+        const back = invite.token ? `${window.location.origin}/?invite=${encodeURIComponent(invite.token)}` : window.location.origin
         const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: back } })
         if (error) throw error
         if (!data.session) setNotice('Check your email to confirm your account, then sign in.')

@@ -11,6 +11,9 @@ const takeInvite = () => {
   if (m) rememberInvite(m[1])
   return !!m
 }
+// After confirming their email, people come back to /?invite=<token> (see SignIn).
+const fromQuery = new URLSearchParams(window.location.search).get('invite')
+if (fromQuery) rememberInvite(fromQuery)
 if (takeInvite()) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`)
 // Also when a link is opened in a tab that already has the app open.
 window.addEventListener('hashchange', () => { if (takeInvite()) window.location.replace('#/') })
