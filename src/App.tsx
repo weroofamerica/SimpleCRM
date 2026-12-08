@@ -10,7 +10,7 @@ import { EmailSettings } from './pages/EmailSettings'
 import { Empty, Header } from './components/ui'
 import { isFieldRole } from './data/roles'
 import { useStore } from './data/store'
-import { AuthGate, rememberInvite } from './pages/Auth'
+import { AuthGate } from './pages/Auth'
 import { CatalogForm, CatalogList } from './pages/Catalog'
 import { CustomerProposalPage } from './pages/CustomerProposal'
 import { DealDetail, DealForm, DealPipeline } from './pages/Deals'
@@ -91,12 +91,6 @@ export default function App() {
   const [section, token] = useRoute()
   // A customer's proposal link is public: it skips sign-in and the staff app.
   if (section === 'p' && token) return <CustomerProposalPage token={token} />
-  // A team invite link: remember it through sign-up, then continue to the app.
-  if (section === 'invite' && token) {
-    rememberInvite(token)
-    window.location.replace('#/')
-    return null
-  }
   return (
     <AuthGate>
       <Routes />
