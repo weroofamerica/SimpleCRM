@@ -8,12 +8,12 @@ exception when others then
   if sqlerrm like 'expected error%' then raise; end if;
   if position(lower(msg) in lower(sqlerrm)) = 0 then raise exception 'wrong error for %: %', q, sqlerrm; end if;
 end $$;
-grant execute on function pg_temp.expect_error(text, text) to authenticated;
+grant execute on function pg_temp.expect_error(text, text) to authenticated, anon;
 create function pg_temp.as_user(u text) returns void language sql as $$ select set_config('request.jwt.claim.sub', u, false) $$;
 grant execute on function pg_temp.as_user(text) to authenticated;
 create function pg_temp.must(ok boolean, what text) returns void language plpgsql as $$
 begin if not coalesce(ok, false) then raise exception 'failed: %', what; end if; end $$;
-grant execute on function pg_temp.must(boolean, text) to authenticated;
+grant execute on function pg_temp.must(boolean, text) to authenticated, anon;
 
 set role authenticated;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
@@ -57,4 +57,19 @@ select disconnect_email(:'org');
 select pg_temp.must((select count(*) = 0 from email_accounts), 'disconnected');
 reset role;
 select pg_temp.must((select count(*) = 0 from email_secrets), 'password removed on disconnect');
+
+-- Invited sign-up: the invite link confirms the account (no confirmation email needed).
+set role authenticated;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select create_invite(:'org', 'new@example.com', 'crew_member') as t_new \gset
+reset role;
+insert into auth.users (id, email) values ('abababab-abab-abab-abab-abababababab', 'New@Example.com');
+set role anon;
+select pg_temp.expect_error(format('select finish_invited_signup(%L, %L)', 'nope', 'password123'), 'no longer open');
+select pg_temp.expect_error(format('select finish_invited_signup(%L, %L)', :'t_new', 'short'), 'at least 8');
+select pg_temp.must(finish_invited_signup(:'t_new', 'password123') = 'confirmed', 'invite confirms the account');
+select pg_temp.must(finish_invited_signup(:'t_new', 'other-password') = 'already_confirmed', 'confirmed account keeps its password');
+reset role;
+select pg_temp.must((select email_confirmed_at is not null and encrypted_password = crypt('password123', encrypted_password)
+  from auth.users where email = 'New@Example.com'), 'password set and email confirmed');
 select 'all email checks passed' as result;

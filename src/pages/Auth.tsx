@@ -68,6 +68,19 @@ function SignIn({ sb }: { sb: SupabaseClient }) {
       if (mode === 'in') {
         const { error } = await sb.auth.signInWithPassword({ email, password })
         if (error) throw error
+      } else if (mode === 'up' && invite.token && invite.info?.status === 'open' && email.trim().toLowerCase() === invite.info.email) {
+        // Invited: the invite link already proves they own this address, so no confirmation email is needed.
+        const { error } = await sb.auth.signUp({ email, password })
+        if (error && !/already registered|already exists|rate limit/i.test(error.message)) throw error
+        const done = await sb.rpc('finish_invited_signup', { invite_token: invite.token, new_password: password })
+        if (done.error) throw new Error(done.error.message)
+        const result = done.data as string
+        const { error: signInError } = await sb.auth.signInWithPassword({ email, password })
+        if (signInError) {
+          throw new Error(result === 'already_confirmed'
+            ? 'You already have an account with this email. Tap "I have an account" and sign in with that password.'
+            : signInError.message)
+        }
       } else if (mode === 'up') {
         // The invite rides in the query string: Supabase adds the sign-in to the #, so the # must stay free.
         const back = invite.token ? `${window.location.origin}/?invite=${encodeURIComponent(invite.token)}` : window.location.origin
