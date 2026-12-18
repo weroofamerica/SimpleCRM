@@ -81,7 +81,7 @@ await p.route('https://mock.supabase.co/**', async (route) => {
     case 'memberships':
       if (u.searchParams.get('select')?.includes('organizations')) return json([{ role: 'owner', organizations: { id: ORG, name: 'Roofing America' } }])
       return json([{ user_id: ME, email: 'owner@gmail.com', role: 'owner', created_at: now }])
-    case 'organizations': return rows([{ id: ORG, name: 'Roofing America', contact_tags: ['Residential'], lead_sources: ['Referral'], default_tax_rate: 0, proposal_terms: '' }])
+    case 'organizations': return rows([{ id: ORG, name: 'Roofing America', contact_tags: ['Residential'], lead_sources: ['Referral'], default_tax_rate: 0, proposal_terms: '', setup_completed_at: now }])
     case 'invites': return rows([{ id: 'inv1', email: 'crew@example.com', role: 'crew_member', token: 'tok1', created_at: now, expires_at: new Date(Date.now() + 7 * 864e5).toISOString() }])
     default: return json([])
   }

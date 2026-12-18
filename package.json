@@ -17,6 +17,7 @@
     "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^9.2.0",
     "@capacitor/push-notifications": "^9.0.2",
+    "@ebarooni/capacitor-calendar": "^9.0.0",
     "@supabase/supabase-js": "^2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -44,6 +44,15 @@ sample data. See [docs/SETUP.md](docs/SETUP.md).
 
 The full plan is in the build plan doc; next is phase 2 (customers, properties and the pipeline).
 
+## Company setup, documents and calendars
+
+- **Guided setup** for each new company: details, brand colors (color chart or hex code; the app recolors),
+  logo and photos, documents, and calendar connections.
+- **Documents:** upload contracts, work orders, product sheets and color charts, and attach them to proposals.
+  Customers open them from their proposal link.
+- **Calendars:** Google Calendar (kept up to date), an Apple Calendar subscribe link, and "Add to my calendar"
+  on each appointment. Server steps: [docs/COMPANY_SETUP.md](docs/COMPANY_SETUP.md).
+
 ## On iPhone
 
 - **Home screen app:** in Safari, Share > Add to Home Screen. It opens full screen with its own icon and name.

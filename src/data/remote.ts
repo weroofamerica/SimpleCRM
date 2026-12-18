@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Role } from './roles'
 import type {
-  ActivityEntry, Appointment, BinEntry, BinKind, CatalogItem, Contact, Db, Deal, Proposal, ProposalLine, ProposalStatus, Settings,
+  ActivityEntry, Appointment, BinEntry, BinKind, CatalogItem, CompanyDocument, Contact, Db, Deal, DocumentCategory, Proposal, ProposalLine,
+  ProposalStatus, Settings,
 } from './types'
 import { webAppUrl } from '../platform'
 
@@ -23,6 +24,9 @@ interface Trashable { deleted_at?: string | null; trash_batch?: string | null }
 interface OrgRow {
   id: string; name: string; contact_tags: string[]; lead_sources: string[]
   default_tax_rate: number | string; proposal_terms: string
+  phone?: string | null; email?: string | null; website?: string | null; address?: string | null; license_number?: string | null
+  time_zone?: string | null; brand_primary?: string | null; brand_accent?: string | null; logo_url?: string | null
+  setup_completed_at?: string | null
 }
 interface CatalogRow { id: string; org_id: string; name: string; category: string; unit: string; unit_price: number | string; description: string | null }
 interface ProposalRow {
@@ -30,7 +34,9 @@ interface ProposalRow {
   lines: ProposalLine[]; tax_rate: number | string; discount: number | string; terms: string | null; public_token: string
   created_at: string; sent_at: string | null; viewed_at: string | null; accepted_at: string | null; declined_at: string | null
   signer_name: string | null; signature: string | null; voided_at?: string | null; void_reason?: string | null
+  attachments?: string[] | null
 }
+interface DocumentRow { id: string; name: string; category: DocumentCategory; storage_path: string; mime_type: string; size_bytes: number; created_at: string }
 
 const u = <T,>(v: T | null) => v ?? undefined
 const n = <T,>(v: T | undefined) => (v === undefined || v === '' ? null : v)
@@ -71,12 +77,13 @@ const fromProposal = (r: ProposalRow): Proposal => ({
   taxRate: Number(r.tax_rate), discount: Number(r.discount), terms: u(r.terms), publicToken: r.public_token,
   createdAt: r.created_at, sentAt: u(r.sent_at), viewedAt: u(r.viewed_at), acceptedAt: u(r.accepted_at),
   declinedAt: u(r.declined_at), signerName: u(r.signer_name), signature: u(r.signature),
-  voidedAt: u(r.voided_at ?? null), voidReason: u(r.void_reason ?? null),
+  voidedAt: u(r.voided_at ?? null), voidReason: u(r.void_reason ?? null), attachments: r.attachments ?? [],
 })
 /** Staff never write the customer's response fields; only respond_to_proposal does. */
 const toProposal = (p: Proposal, org: string) => ({
   id: p.id, org_id: org, deal_id: p.dealId, title: p.title, status: p.status, lines: p.lines, tax_rate: p.taxRate,
   discount: p.discount, terms: n(p.terms), public_token: p.publicToken, created_at: p.createdAt, sent_at: n(p.sentAt),
+  attachments: p.attachments,
 })
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
@@ -93,6 +100,12 @@ export interface Message {
   id: string; channel: 'email' | 'sms'; kind: 'invite' | 'test' | 'message'; from: string; to: string; subject?: string; body: string
   status: 'sent' | 'failed'; error?: string; sentBy?: string; at: string
 }
+export interface GoogleCalendarLink {
+  email: string; calendarName: string; kinds: string[]; connectedAt: string; lastSyncedAt?: string; lastError?: string; lastErrorAt?: string
+}
+const fromDocument = (r: DocumentRow): CompanyDocument => ({
+  id: r.id, name: r.name, category: r.category, mimeType: r.mime_type, sizeBytes: Number(r.size_bytes), createdAt: r.created_at, storagePath: r.storage_path,
+})
 export interface InviteInfo { companyName: string; email: string; role: Role; status: 'open' | 'used' | 'expired' | 'revoked' }
 
 interface ActivityRow {
@@ -147,13 +160,14 @@ export class Remote {
 
   async load(): Promise<Db> {
     const id = this.org.id
-    const [org, contacts, deals, appts, catalog, proposals] = await Promise.all([
+    const [org, contacts, deals, appts, catalog, proposals, documents] = await Promise.all([
       this.sb.from('organizations').select('*').eq('id', id).single(),
       this.sb.from('contacts').select('*').eq('org_id', id),
       this.sb.from('deals').select('*').eq('org_id', id),
       this.sb.from('appointments').select('*').eq('org_id', id),
       this.sb.from('catalog_items').select('*').eq('org_id', id),
       this.sb.from('proposals').select('*').eq('org_id', id),
+      this.sb.from('documents').select('id, name, category, storage_path, mime_type, size_bytes, created_at').eq('org_id', id).order('created_at', { ascending: false }),
     ])
     const o = check(org) as OrgRow
     const c = splitTrash(check(contacts) as (ContactRow & Trashable)[], fromContact)
@@ -186,7 +200,13 @@ export class Remote {
       settings: {
         companyName: o.name, contactTags: o.contact_tags, leadSources: o.lead_sources,
         defaultTaxRate: Number(o.default_tax_rate), proposalTerms: o.proposal_terms,
+        companyPhone: u(o.phone ?? null), companyEmail: u(o.email ?? null), website: u(o.website ?? null),
+        companyAddress: u(o.address ?? null), licenseNumber: u(o.license_number ?? null),
+        timeZone: o.time_zone ?? 'America/New_York', brandPrimary: o.brand_primary ?? '#10284a', brandAccent: o.brand_accent ?? '#e8622c',
+        logoUrl: u(o.logo_url ?? null), setupDone: !!o.setup_completed_at,
       },
+      // A role that can't see documents gets an error here: it just sees none.
+      documents: documents.error ? [] : (documents.data as DocumentRow[]).map(fromDocument),
       contacts: c.live,
       deals: d.live,
       appointments: a.live,
@@ -205,6 +225,9 @@ export class Remote {
       .update({
         name: s.companyName, contact_tags: s.contactTags, lead_sources: s.leadSources,
         default_tax_rate: s.defaultTaxRate, proposal_terms: s.proposalTerms,
+        phone: n(s.companyPhone), email: n(s.companyEmail), website: n(s.website), address: n(s.companyAddress),
+        license_number: n(s.licenseNumber), time_zone: s.timeZone, brand_primary: s.brandPrimary.toLowerCase(),
+        brand_accent: s.brandAccent.toLowerCase(), logo_url: n(s.logoUrl),
       })
       .eq('id', this.org.id))
   }
@@ -275,6 +298,65 @@ export class Remote {
   async setRole(userId: string, role: Role) { check(await this.sb.rpc('set_member_role', { org: this.org.id, member: userId, new_role: role })) }
   async removeMember(userId: string) { check(await this.sb.rpc('remove_member', { org: this.org.id, member: userId })) }
 
+  async finishSetup() { check(await this.sb.rpc('finish_company_setup', { org: this.org.id })) }
+
+  /** Uploads the logo to the public branding folder and returns its web address. */
+  async uploadLogo(file: Blob, ext: string): Promise<string> {
+    const path = `${this.org.id}/logo-${Date.now()}.${ext}`
+    const up = await this.sb.storage.from('branding').upload(path, file, { contentType: file.type, upsert: true })
+    if (up.error) throw new Error(up.error.message)
+    return this.sb.storage.from('branding').getPublicUrl(path).data.publicUrl
+  }
+
+  /** Uploads a file to the document library. */
+  async addDocument(file: File, name: string, category: DocumentCategory): Promise<CompanyDocument> {
+    const id = crypto.randomUUID()
+    const safe = file.name.replace(/[^\w.-]+/g, '-').slice(-80) || 'file'
+    const path = `${this.org.id}/${id}-${safe}`
+    const up = await this.sb.storage.from('company-files').upload(path, file, { contentType: file.type || 'application/octet-stream' })
+    if (up.error) throw new Error(up.error.message)
+    const row = check(await this.sb.from('documents').insert({
+      id, org_id: this.org.id, name, category, storage_path: path, mime_type: file.type || 'application/octet-stream', size_bytes: file.size,
+    }).select('id, name, category, storage_path, mime_type, size_bytes, created_at').single()) as DocumentRow
+    return fromDocument(row)
+  }
+  async updateDocument(id: string, patch: { name?: string; category?: DocumentCategory }) {
+    check(await this.sb.from('documents').update(patch).eq('id', id))
+  }
+  async deleteDocument(id: string) {
+    const path = check(await this.sb.rpc('delete_document', { document_id: id })) as string
+    await this.sb.storage.from('company-files').remove([path])
+  }
+  /** A link to open a document, good for 10 minutes. */
+  async documentUrl(d: CompanyDocument): Promise<string> {
+    const r = await this.sb.storage.from('company-files').createSignedUrl(d.storagePath ?? '', 600)
+    if (r.error) throw new Error(r.error.message)
+    return r.data.signedUrl
+  }
+
+  /** This person's private calendar subscribe link token (Apple Calendar and others). */
+  async calendarFeedToken(reset = false): Promise<string> {
+    return check(await this.sb.rpc(reset ? 'reset_my_calendar_feed' : 'my_calendar_feed')) as string
+  }
+  async googleCalendar(): Promise<GoogleCalendarLink | null> {
+    const r = check(await this.sb.from('google_calendar_links').select('*').eq('org_id', this.org.id).maybeSingle()) as
+      { google_email: string; calendar_name: string; sync_kinds: string[]; connected_at: string; last_synced_at: string | null
+        last_error: string | null; last_error_at: string | null } | null
+    return r && { email: r.google_email, calendarName: r.calendar_name, kinds: r.sync_kinds, connectedAt: r.connected_at,
+      lastSyncedAt: u(r.last_synced_at), lastError: u(r.last_error), lastErrorAt: u(r.last_error_at) }
+  }
+  /** Calls the calendar edge function (Google sign-in, disconnect, copy everything again). */
+  async calendarAction<T>(action: 'google/start' | 'google/disconnect' | 'google/resync'): Promise<T> {
+    const { data, error } = await this.sb.functions.invoke(`calendar/${action}`, { body: {} })
+    if (!error) return data as T
+    let msg = error.message
+    const ctx = (error as { context?: Response }).context
+    try { if (ctx && typeof ctx.json === 'function') msg = ((await ctx.json()) as { error?: string }).error ?? msg } catch { /* keep message */ }
+    if (/Failed to send a request|not found|404/i.test(msg)) msg = 'The calendar connection isn\'t set up on the server yet (calendar function). See docs/CALENDARS.md.'
+    throw new Error(msg)
+  }
+  async setCalendarKinds(kinds: string[]) { check(await this.sb.rpc('set_calendar_sync_kinds', { org: this.org.id, kinds })) }
+
   /** Calls onChange whenever a teammate changes this company's data. Returns an unsubscribe function. */
   subscribe(onChange: () => void): () => void {
     const filter = `org_id=eq.${this.org.id}`
@@ -285,6 +367,7 @@ export class Remote {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments', filter }, onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'catalog_items', filter }, onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'proposals', filter }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'documents', filter }, onChange)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'organizations', filter: `id=eq.${this.org.id}` }, onChange)
       .subscribe()
     return () => { void this.sb.removeChannel(ch) }
@@ -297,7 +380,23 @@ export interface PublicProposal {
   terms: string | null; sentAt: string | null; acceptedAt: string | null; declinedAt: string | null
   signerName: string | null; signature: string | null; companyName: string; customerName: string; jobAddress: string | null
   voided?: boolean
+  company?: PublicCompany
+  attachments?: PublicAttachment[]
 }
+export interface PublicCompany {
+  phone?: string | null; email?: string | null; website?: string | null; address?: string | null; licenseNumber?: string | null
+  logoUrl?: string | null; brandPrimary?: string; brandAccent?: string
+}
+export interface PublicAttachment { id: string; name: string; mimeType: string; sizeBytes: number; url?: string }
+
+/** Where a customer opens a document attached to their proposal (files edge function). */
+export const publicAttachmentUrl = (token: string, documentId: string) =>
+  `${(import.meta.env.VITE_SUPABASE_URL as string).replace(/\/*$/, '')}/functions/v1/files/proposal/${token}/${documentId}`
+/** Subscribe link for calendar apps (calendar edge function). */
+export const calendarFeedUrl = (token: string) =>
+  `${(import.meta.env.VITE_SUPABASE_URL as string).replace(/\/*$/, '')}/functions/v1/calendar/feed/${token}.ics`
+export const calendarEventUrl = (token: string, appointmentId: string) =>
+  `${(import.meta.env.VITE_SUPABASE_URL as string).replace(/\/*$/, '')}/functions/v1/calendar/event/${token}/${appointmentId}.ics`
 
 export async function getPublicProposal(sb: SupabaseClient, token: string): Promise<PublicProposal | null> {
   const p = check(await sb.rpc('get_public_proposal', { token })) as PublicProposal | null

@@ -31,8 +31,6 @@ function ListEditor({ items, onChange }: { items: string[]; onChange: (v: string
 
 export function SettingsPage() {
   const { db, remote, role, can, setPreviewRole, resetSampleData, updateSettings: update } = useStore()
-  // Typing the company name saves on blur, so each keystroke doesn't become a server write.
-  const [name, setName] = useState(db.settings.companyName)
   const [taxRate, setTaxRate] = useState(String(db.settings.defaultTaxRate))
   const [terms, setTerms] = useState(db.settings.proposalTerms)
   const editable = can('settings')
@@ -66,13 +64,19 @@ export function SettingsPage() {
           </ul>
         </Section>
       )}
+      {(editable || can('docs.read') || can('crm.read')) && (
+        <Section title="Your business">
+          <ul className="list">
+            {editable && <li><a className="row" href="#/settings/company"><span className="row-main"><strong>Company details</strong><small>{db.settings.companyName}{db.settings.companyPhone ? ` · ${db.settings.companyPhone}` : ''}</small></span><span aria-hidden>›</span></a></li>}
+            {editable && <li><a className="row" href="#/settings/brand"><span className="row-main"><strong>Logo and colors</strong><small>Make the app and your proposals look like your brand</small></span><span className="color-dots" aria-hidden><span style={{ background: db.settings.brandPrimary }} /><span style={{ background: db.settings.brandAccent }} /></span><span aria-hidden>›</span></a></li>}
+            {can('docs.read') && <li><a className="row" href="#/settings/documents"><span className="row-main"><strong>Documents</strong><small>{db.documents.length} contracts, work orders, product sheets and color charts</small></span><span aria-hidden>›</span></a></li>}
+            {can('crm.read') && <li><a className="row" href="#/settings/calendar"><span className="row-main"><strong>Calendars</strong><small>Google Calendar and your iPhone's Calendar app</small></span><span aria-hidden>›</span></a></li>}
+            {editable && <li><a className="row" href="#/setup"><span className="row-main"><strong>Guided setup</strong><small>Walk through the setup steps again</small></span><span aria-hidden>›</span></a></li>}
+          </ul>
+        </Section>
+      )}
       {editable && (
         <>
-          <div className="form pad">
-            <Field label="Company name">
-              <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== db.settings.companyName && update({ companyName: name.trim() })} />
-            </Field>
-          </div>
           <Section title="Proposals">
             <ul className="list">
               <li><a className="row" href="#/settings/catalog"><span className="row-main"><strong>Price list</strong><small>{db.catalog.length} items you can add to proposals</small></span><span aria-hidden>›</span></a></li>
