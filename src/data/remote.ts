@@ -3,6 +3,7 @@ import type { Role } from './roles'
 import type {
   ActivityEntry, Appointment, BinEntry, BinKind, CatalogItem, Contact, Db, Deal, Proposal, ProposalLine, ProposalStatus, Settings,
 } from './types'
+import { webAppUrl } from '../platform'
 
 /* Row shapes as stored in Postgres (snake_case). */
 interface ContactRow {
@@ -249,7 +250,7 @@ export class Remote {
   async disconnectEmail() { check(await this.sb.rpc('disconnect_email', { org: this.org.id })) }
   /** Sends through the send-email function, which also saves the message to the record. */
   async sendEmail(body: { kind: 'test' } | { kind: 'invite'; inviteId: string }): Promise<void> {
-    const appUrl = `${window.location.origin}${window.location.pathname}`
+    const appUrl = webAppUrl()
     const { error } = await this.sb.functions.invoke('send-email', { body: { ...body, appUrl } })
     if (!error) return
     let msg = error.message

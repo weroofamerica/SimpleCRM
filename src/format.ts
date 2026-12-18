@@ -1,3 +1,5 @@
+import { webAppUrl } from './platform'
+
 export const money = (n: number) =>
   n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
@@ -52,4 +54,4 @@ export function secretToken(): string {
 }
 
 /** Link a customer opens to see and sign a proposal. */
-export const customerLink = (token: string) => `${window.location.origin}${window.location.pathname}#/p/${token}`
+export const customerLink = (token: string) => `${webAppUrl()}#/p/${token}`

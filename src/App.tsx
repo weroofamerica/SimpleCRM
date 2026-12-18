@@ -17,6 +17,7 @@ import { DealDetail, DealForm, DealPipeline } from './pages/Deals'
 import { ProposalDetail, ProposalEditor, ProposalList } from './pages/Proposals'
 import { SettingsPage } from './pages/Settings'
 import { useRoute } from './router'
+import { PushBridge } from './pages/Notifications'
 
 const NoAccess = ({ section }: { section: string }) => (
   <Layout section={section}><Header title="Not available" onBack /><Empty>Your role doesn't have access to this.</Empty></Layout>
@@ -93,6 +94,7 @@ export default function App() {
   if (section === 'p' && token) return <CustomerProposalPage token={token} />
   return (
     <AuthGate>
+      <PushBridge />
       <Routes />
     </AuthGate>
   )

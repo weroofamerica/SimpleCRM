@@ -6,6 +6,7 @@ import { roleLabel } from '../data/roles'
 import { defaultCatalog } from '../data/seed'
 import { StoreProvider } from '../data/store'
 import { supabase } from '../data/supabase'
+import { webAppUrl } from '../platform'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -83,12 +84,12 @@ function SignIn({ sb }: { sb: SupabaseClient }) {
         }
       } else if (mode === 'up') {
         // The invite rides in the query string: Supabase adds the sign-in to the #, so the # must stay free.
-        const back = invite.token ? `${window.location.origin}/?invite=${encodeURIComponent(invite.token)}` : window.location.origin
+        const back = invite.token ? `${webAppUrl()}?invite=${encodeURIComponent(invite.token)}` : webAppUrl()
         const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: back } })
         if (error) throw error
         if (!data.session) setNotice('Check your email to confirm your account, then sign in.')
       } else {
-        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: webAppUrl() })
         if (error) throw error
         setNotice('If that email has an account, a reset link is on its way.')
       }

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { ConfirmButton, Field, Header, Section } from '../components/ui'
 import { ROLES, roleLabel, type Role } from '../data/roles'
 import { useStore } from '../data/store'
-import { supabase } from '../data/supabase'
+import { DeleteAccount, NotificationSettings } from './Notifications'
+import { signOut } from '../native/push'
 
 function ListEditor({ items, onChange }: { items: string[]; onChange: (v: string[]) => void }) {
   const [draft, setDraft] = useState('')
@@ -97,10 +98,14 @@ export function SettingsPage() {
           </ul>
         </Section>
       )}
+      <NotificationSettings />
       {remote ? (
-        <div className="pad spaced">
-          <button className="btn wide" onClick={() => void supabase?.auth.signOut()}>Sign out</button>
-        </div>
+        <>
+          <div className="pad spaced">
+            <button className="btn wide" onClick={() => void signOut()}>Sign out</button>
+          </div>
+          <DeleteAccount />
+        </>
       ) : (
         <Section title="Data">
           <p className="muted pad-x">This preview keeps data on this device only. The full version signs in and syncs across phones.</p>

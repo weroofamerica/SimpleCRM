@@ -7,3 +7,10 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create publication supabase_realtime;
 grant usage on schema public, auth to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
+-- Vault (saved secrets) and pg_net (web requests): the push sender is woken through these.
+create schema vault;
+create table vault.decrypted_secrets (name text, decrypted_secret text);
+create schema net;
+create table net.requests (id bigserial, url text, body jsonb);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
+returns bigint language sql as $$ insert into net.requests (url, body) values (url, body) returning id $$;
