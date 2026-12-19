@@ -19,12 +19,15 @@ applies when someone signs up or changes their password.
 ## 2 and 3. Run the database update (5 minutes)
 
 Run the updates your database doesn't have yet, **in order**, in **SQL Editor** (paste each whole file, press **Run**,
-wait for "Success"). As of December 18 the live project had everything up to `0004`, so the list is:
+wait for "Success"). **Done on the live project on December 19** (0005 to 0009, plus the `project_url`
+secret). For a new project, the list after `0004` is:
 
 1. `0005_invite_signup.sql`
 2. `0006_push_and_account_deletion.sql` (and the `project_url` step in [IPHONE.md](IPHONE.md), step 1)
 3. `0007_company_setup_documents_calendars.sql`
 4. `0008_security_hardening.sql`
+5. `0009_advisor_followups.sql` (moves pg_net into the `extensions` schema and fixes one more
+   function's search path, two warnings the advisor raised after 0006 and 0007)
 
 What `0008` does:
 
@@ -54,4 +57,7 @@ which are meant to be public.
 
 The "Signed-In Users Can Execute SECURITY DEFINER Function" notices are expected: those are the app's
 actions (invite someone, void a proposal, and so on), and each one checks the person's role itself.
-"RLS Enabled No Policy" on `email_secrets` is also expected: nobody may read that table directly.
+"RLS Enabled No Policy" is also expected on `email_secrets`, `push_devices`, `push_events`,
+`calendar_feeds`, `calendar_sync_queue` and `google_calendar_tokens`: they hold passwords, sign-in
+tokens and device codes, so nobody may read them directly; only the app's own checked functions and
+the server can.
