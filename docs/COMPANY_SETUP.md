@@ -27,7 +27,9 @@ like `https://abcdefgh.supabase.co`.
 
 1. In Supabase, open **SQL Editor** > **New query**. Paste all of
    `supabase/migrations/0007_company_setup_documents_calendars.sql` and press **Run**.
-   It should say "Success". (Run `0006` first if you haven't. It's in [IPHONE.md](IPHONE.md), step 1.)
+   It should say "Success". (Run `0005` and `0006` first if you haven't; `0006` is in [IPHONE.md](IPHONE.md), step 1.)
+   Then run `0008_security_hardening.sql` the same way: it locks down storage and helper functions
+   ([SECURITY.md](SECURITY.md)).
 2. Check that the database knows its own address. In a new query, run:
 
    ```sql

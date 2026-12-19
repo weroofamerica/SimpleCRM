@@ -438,7 +438,7 @@ begin
   end loop;
 end $$;
 revoke all on function public.can(uuid, text) from public;
-grant execute on function public.can(uuid, text) to anon, authenticated;
-grant execute on function public.org_of_path(text) to anon, authenticated;
+grant execute on function public.can(uuid, text) to authenticated;
+grant execute on function public.org_of_path(text) to authenticated;
 
 alter publication supabase_realtime add table public.documents;

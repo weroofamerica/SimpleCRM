@@ -24,7 +24,8 @@ You'll create two accounts: **Supabase** (the database, logins and file storage)
    4. `0005_invite_signup.sql` (lets invited people sign up without a confirmation email)
 
    `0004` comes in step 5 below, `0006` with the iPhone app ([IPHONE.md](IPHONE.md)), and `0007`
-   with company setup, documents and calendars ([COMPANY_SETUP.md](COMPANY_SETUP.md)).
+   with company setup, documents and calendars ([COMPANY_SETUP.md](COMPANY_SETUP.md)). Run `0008` last
+   (security fixes), and turn on the leaked password check: [SECURITY.md](SECURITY.md).
    If your database is already set up, run any of these you haven't run yet.
 5. Check that the nightly recycle-bin cleanup is scheduled. In SQL Editor, run:
    `select jobname, schedule from cron.job;`

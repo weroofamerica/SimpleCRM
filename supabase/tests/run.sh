@@ -20,3 +20,5 @@ $P -d simplecrm_test -f push.sql | tee /dev/stderr | grep -q 'all push checks pa
 echo "Push notification and account deletion checks passed"
 $P -d simplecrm_test -f company.sql | tee /dev/stderr | grep -q 'all company setup checks passed'
 echo "Company setup, documents and calendar checks passed"
+$P -d simplecrm_test -f hardening.sql | tee /dev/stderr | grep -q 'all hardening checks passed'
+echo "Security hardening checks passed"

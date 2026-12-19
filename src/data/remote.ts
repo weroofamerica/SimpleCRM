@@ -303,7 +303,7 @@ export class Remote {
   /** Uploads the logo to the public branding folder and returns its web address. */
   async uploadLogo(file: Blob, ext: string): Promise<string> {
     const path = `${this.org.id}/logo-${Date.now()}.${ext}`
-    const up = await this.sb.storage.from('branding').upload(path, file, { contentType: file.type, upsert: true })
+    const up = await this.sb.storage.from('branding').upload(path, file, { contentType: file.type })
     if (up.error) throw new Error(up.error.message)
     return this.sb.storage.from('branding').getPublicUrl(path).data.publicUrl
   }
