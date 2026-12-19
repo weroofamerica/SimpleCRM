@@ -3,6 +3,7 @@ import { roleLabel } from '../data/roles'
 import { useStore } from '../data/store'
 import { STAGES, kindLabel } from '../data/types'
 import { dayKey, daysSince, money, plural, timeOfDay } from '../format'
+import { PushInvite } from './Notifications'
 
 const FOLLOW_UP_DAYS = 3
 
@@ -51,6 +52,7 @@ export function Dashboard() {
   return (
     <>
       <Header title={db.settings.companyName} action={<a className="icon-btn" href="#/settings" aria-label="Settings">⚙</a>} />
+      <PushInvite />
       <div className="stats">
         <a className="stat" href="#/deals">
           <span className="stat-value">{showMoney ? money(pipelineValue) : open.length}</span>

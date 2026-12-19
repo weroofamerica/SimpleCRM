@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { ProposalDocument } from '../components/ProposalDocument'
+import { companyOf, useOpenDocument } from '../data/docs'
 import { Empty, Field, Header, Section, TrashButton } from '../components/ui'
 import { newId, useStore } from '../data/store'
 import {
-  PROPOSAL_STATUSES, proposalLabel, proposalStatusLabel, proposalTotals,
-  type CatalogItem, type Proposal, type ProposalLine, type ProposalStatus,
+  categoryLabel, DOCUMENT_CATEGORIES, PROPOSAL_STATUSES, proposalLabel, proposalStatusLabel, proposalTotals,
+  type CatalogItem, type CompanyDocument, type Proposal, type ProposalLine, type ProposalStatus,
 } from '../data/types'
 import { customerLink, money, money2, secretToken, timeAgo } from '../format'
 import { back, go } from '../router'
@@ -77,8 +78,46 @@ export function ProposalList({ status }: { status?: ProposalStatus }) {
   )
 }
 
+const attachmentsOf = (docs: CompanyDocument[], ids: string[]) =>
+  ids.map((i) => docs.find((d) => d.id === i)).filter((d): d is CompanyDocument => !!d)
+
+/** Pick documents from the company library to send with this proposal (style sheets, color charts, warranty...). */
+function AttachmentPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+  const { db, can } = useStore()
+  const openDoc = useOpenDocument()
+  if (!can('docs.read')) return null
+  const order = DOCUMENT_CATEGORIES.map((c) => c.id)
+  const docs = [...db.documents].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || a.name.localeCompare(b.name))
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
+  return (
+    <>
+      <div className="section-head flush"><h2>Documents for the customer</h2>{value.length > 0 && <small className="muted">{value.length} attached</small>}</div>
+      {docs.length === 0 ? (
+        <p className="muted">
+          Attach product sheets, color charts or warranty papers from your company documents.{' '}
+          {can('docs.write') ? <a href="#/settings/documents">Upload documents</a> : 'An office manager or owner can upload them.'}
+        </p>
+      ) : (
+        <ul className="pick-docs">
+          {docs.map((d) => (
+            <li key={d.id}>
+              <label className="check">
+                <input type="checkbox" checked={value.includes(d.id)} onChange={() => toggle(d.id)} />
+                <span><strong>{d.name}</strong><small className="muted"> {categoryLabel(d.category)}</small></span>
+              </label>
+              <button type="button" className="link-btn" onClick={() => void openDoc(d)}>View</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {value.length > 20 && <p className="error">A proposal can include up to 20 documents.</p>}
+    </>
+  )
+}
+
 export function ProposalDetail({ id }: { id: string }) {
   const { db, upsertProposal, can } = useStore()
+  const openDoc = useOpenDocument()
   const [copied, setCopied] = useState(false)
   const p = db.proposals.find((x) => x.id === id)
   if (!p) return <><Header title="Proposal" onBack /><Empty>This proposal isn't here. It may have been deleted.</Empty></>
@@ -146,8 +185,13 @@ export function ProposalDetail({ id }: { id: string }) {
         <ProposalDocument
           companyName={db.settings.companyName} customerName={contact?.name} jobAddress={deal?.address || contact?.address}
           number={p.number} title={p.title} date={p.sentAt ?? p.createdAt} lines={p.lines} taxRate={p.taxRate}
-          discount={p.discount} terms={p.terms}
+          discount={p.discount} terms={p.terms} company={companyOf(db.settings)}
+          attachments={attachmentsOf(db.documents, p.attachments)}
+          onOpenAttachment={(a) => { const d = db.documents.find((x) => x.id === a.id); if (d) void openDoc(d) }}
         />
+        {p.attachments.length > attachmentsOf(db.documents, p.attachments).length && can('docs.read') && (
+          <p className="muted pad-x">Some attached documents were deleted from your library.</p>
+        )}
         {p.signature && (
           <div className="pad">
             <p className="muted">Signed by {p.signerName} on {p.acceptedAt && new Date(p.acceptedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</p>
@@ -202,7 +246,7 @@ export function ProposalEditor({ id, dealId }: { id?: string; dealId?: string })
     existing ?? {
       id: newId(), dealId: deal?.id ?? '', title: deal?.title ?? 'Roofing proposal', status: 'draft', lines: [],
       taxRate: db.settings.defaultTaxRate, discount: 0, terms: db.settings.proposalTerms, publicToken: secretToken(),
-      createdAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(), attachments: [],
     },
   )
   const [picking, setPicking] = useState(false)
@@ -235,6 +279,7 @@ export function ProposalEditor({ id, dealId }: { id?: string; dealId?: string })
     e.preventDefault()
     const lines = p.lines.filter((l) => l.description.trim())
     if (lines.length === 0) return setError('Add at least one line item.')
+    if (p.attachments.length > 20) return setError('A proposal can include up to 20 documents.')
     upsertProposal({ ...p, title: p.title.trim() || 'Roofing proposal', lines })
     if (existing) back()
     else go(`/proposals/${p.id}`)
@@ -284,6 +329,7 @@ export function ProposalEditor({ id, dealId }: { id?: string; dealId?: string })
           <dt className="grand">Total</dt><dd className="grand">{money2(totals.total)}</dd>
         </dl>
         <Field label="Terms"><textarea rows={4} value={p.terms ?? ''} onChange={(e) => set('terms', e.target.value)} /></Field>
+        <AttachmentPicker value={p.attachments.filter((i) => db.documents.some((d) => d.id === i))} onChange={(ids) => set('attachments', ids)} />
         {error && <p className="error">{error}</p>}
         <button className="btn primary wide" type="submit">Save proposal</button>
       </form>

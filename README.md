@@ -44,6 +44,22 @@ sample data. See [docs/SETUP.md](docs/SETUP.md).
 
 The full plan is in the build plan doc; next is phase 2 (customers, properties and the pipeline).
 
+## Company setup, documents and calendars
+
+- **Guided setup** for each new company: details, brand colors (color chart or hex code; the app recolors),
+  logo and photos, documents, and calendar connections.
+- **Documents:** upload contracts, work orders, product sheets and color charts, and attach them to proposals.
+  Customers open them from their proposal link.
+- **Calendars:** Google Calendar (kept up to date), an Apple Calendar subscribe link, and "Add to my calendar"
+  on each appointment. Server steps: [docs/COMPANY_SETUP.md](docs/COMPANY_SETUP.md).
+
+## On iPhone
+
+- **Home screen app:** in Safari, Share > Add to Home Screen. It opens full screen with its own icon and name.
+- **App Store app** (Capacitor): the same screens bundled into a real iPhone app, with notifications for
+  new leads, jobs sold and jobs scheduled, and Delete my account. Codemagic builds it in the cloud
+  (no Mac needed) and uploads it to App Store Connect. Every step: [docs/IPHONE.md](docs/IPHONE.md).
+
 ## Run it
 
 ```sh
@@ -51,6 +67,8 @@ npm install
 npm run dev           # local dev server
 npm run build         # production build in dist/
 npm run build:single  # whole app as one HTML file in dist-single/ (for previews)
+npm run icons         # remake every app icon from assets/icon.svg
+npm run ios:sync      # build and copy into the iPhone project (needs Node 24)
 ```
 
 ## Layout

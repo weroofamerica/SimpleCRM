@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- SimpleCRM app icon: a roof over a check mark. Full-bleed square; iPhone rounds the corners itself. -->
+  <rect width="1024" height="1024" fill="#10284a"/>
+  <path d="M262 470 V780 H762 V470" fill="none" stroke="#ffffff" stroke-width="64" stroke-linejoin="round"/>
+  <path d="M392 620 L480 704 L640 540" fill="none" stroke="#ffffff" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M152 540 L512 236 L872 540" fill="none" stroke="#e8622c" stroke-width="92" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

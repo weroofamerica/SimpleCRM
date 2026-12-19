@@ -9,6 +9,8 @@ function at(daysFromNow: number, hour: number, minute = 0): string {
 }
 const ago = (days: number) => new Date(Date.now() - days * day).toISOString()
 
+export const DEFAULT_BRAND = { primary: '#10284a', accent: '#e8622c' }
+
 export const DEFAULT_TERMS =
   'A 30% deposit is due when this proposal is accepted, and the balance is due when the work is complete. ' +
   'Prices are good for 30 days. Rotted decking found during tear-off is replaced at $95 per sheet, with your approval first.'
@@ -43,12 +45,20 @@ export function seedDb(): Db {
       ],
       defaultTaxRate: 0,
       proposalTerms: DEFAULT_TERMS,
+      companyPhone: '(502) 555-0142',
+      companyEmail: 'office@roofingamerica.example',
+      companyAddress: '1200 Main St, Louisville, KY',
+      timeZone: 'America/New_York',
+      brandPrimary: DEFAULT_BRAND.primary,
+      brandAccent: DEFAULT_BRAND.accent,
+      setupDone: true,
     },
     catalog: defaultCatalog(),
+    documents: [],
     proposals: [
       {
         id: 'p1', dealId: 'd1', number: 1001, title: 'Full tear-off and re-roof', status: 'sent', publicToken: 'sampletoken1001',
-        taxRate: 0, discount: 400, terms: DEFAULT_TERMS, createdAt: ago(6), sentAt: ago(4),
+        taxRate: 0, discount: 400, terms: DEFAULT_TERMS, createdAt: ago(6), sentAt: ago(4), attachments: [],
         lines: [
           { id: 'l1', description: 'Tear off existing shingles, 1 layer', qty: 24, unit: 'sq', unitPrice: 85 },
           { id: 'l2', description: 'Architectural shingles, installed', qty: 26, unit: 'sq', unitPrice: 465 },

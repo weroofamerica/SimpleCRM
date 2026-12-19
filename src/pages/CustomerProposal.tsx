@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ProposalDocument } from '../components/ProposalDocument'
+import { ProposalDocument, type DocAttachment } from '../components/ProposalDocument'
+import { companyOf, useOpenDocument } from '../data/docs'
+import { applyBrand } from '../brand'
 import { SignaturePad } from '../components/SignaturePad'
 import { Field } from '../components/ui'
-import { getPublicProposal, respondToProposal, type PublicProposal } from '../data/remote'
+import { getPublicProposal, publicAttachmentUrl, respondToProposal, type PublicProposal } from '../data/remote'
 import { StoreProvider, useStore } from '../data/store'
 import { supabase } from '../data/supabase'
 
 type Respond = (res: { accept: true; signerName: string; signature: string } | { accept: false }) => Promise<void>
 
-function View({ p, respond, demo }: { p: PublicProposal; respond: Respond; demo?: boolean }) {
+function View({ p, respond, demo, attachmentHref, onOpenAttachment }: {
+  p: PublicProposal; respond: Respond; demo?: boolean; attachmentHref?: (id: string) => string; onOpenAttachment?: (a: DocAttachment) => void
+}) {
+  // The customer sees the company's own colors.
+  const primary = p.company?.brandPrimary
+  const accent = p.company?.brandAccent
+  useEffect(() => { if (primary && accent) applyBrand({ brandPrimary: primary, brandAccent: accent }) }, [primary, accent])
   const [name, setName] = useState('')
   const [signature, setSignature] = useState<string>()
   const [agree, setAgree] = useState(false)
@@ -35,7 +43,8 @@ function View({ p, respond, demo }: { p: PublicProposal; respond: Respond; demo?
       <ProposalDocument
         companyName={p.companyName} customerName={p.customerName} jobAddress={p.jobAddress ?? undefined}
         number={p.number} title={p.title} date={p.sentAt ?? undefined} lines={p.lines} taxRate={p.taxRate}
-        discount={p.discount} terms={p.terms}
+        discount={p.discount} terms={p.terms} company={p.company} attachments={p.attachments}
+        attachmentHref={attachmentHref} onOpenAttachment={onOpenAttachment}
       />
       {p.voided && (
         <div className="answer"><h2>This proposal is no longer active</h2><p>Contact {p.companyName} with any questions.</p></div>
@@ -83,6 +92,7 @@ function View({ p, respond, demo }: { p: PublicProposal; respond: Respond; demo?
 /** On-device demo: reads the proposal from this device's data. */
 function LocalCustomer({ token }: { token: string }) {
   const { db, respondToProposalLocally } = useStore()
+  const openDoc = useOpenDocument()
   const p = db.proposals.find((x) => x.publicToken === token && x.status !== 'draft')
   if (!p) return <div className="splash"><p>This proposal link isn't valid.</p></div>
   const deal = db.deals.find((d) => d.id === p.dealId)
@@ -93,8 +103,15 @@ function LocalCustomer({ token }: { token: string }) {
     declinedAt: p.declinedAt ?? null, signerName: p.signerName ?? null, signature: p.signature ?? null,
     companyName: db.settings.companyName, customerName: contact?.name ?? '', jobAddress: deal?.address || contact?.address || null,
     voided: !!p.voidedAt,
+    company: { ...companyOf(db.settings), brandPrimary: db.settings.brandPrimary, brandAccent: db.settings.brandAccent },
+    attachments: p.attachments.map((i) => db.documents.find((d) => d.id === i)).filter((d) => !!d)
+      .map((d) => ({ id: d.id, name: d.name, mimeType: d.mimeType, sizeBytes: d.sizeBytes })),
   }
-  return <View p={pub} demo respond={async (res) => respondToProposalLocally?.(token, res)} />
+  const open = (a: DocAttachment) => {
+    const d = db.documents.find((x) => x.id === a.id)
+    if (d) void openDoc(d)
+  }
+  return <View p={pub} demo respond={async (res) => respondToProposalLocally?.(token, res)} onOpenAttachment={open} />
 }
 
 function RemoteCustomer({ token }: { token: string }) {
@@ -114,7 +131,7 @@ function RemoteCustomer({ token }: { token: string }) {
   if (error) return <div className="splash"><p>Couldn't load this proposal. {error}</p></div>
   if (p === undefined) return <div className="splash"><p>Loading…</p></div>
   if (p === null) return <div className="splash"><p>This proposal link isn't valid.</p></div>
-  return <View p={p} respond={async (res) => { await respondToProposal(sb, token, res); await load() }} />
+  return <View p={p} attachmentHref={(id) => publicAttachmentUrl(token, id)} respond={async (res) => { await respondToProposal(sb, token, res); await load() }} />
 }
 
 /** Public page a customer opens from their link. No sign-in. */

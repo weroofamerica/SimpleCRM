@@ -21,6 +21,12 @@ You'll create two accounts: **Supabase** (the database, logins and file storage)
    1. `0001_init.sql`
    2. `0002_proposals.sql`
    3. `0003_roles_bin_log.sql`
+   4. `0005_invite_signup.sql` (lets invited people sign up without a confirmation email)
+
+   `0004` comes in step 5 below, `0006` with the iPhone app ([IPHONE.md](IPHONE.md)), and `0007`
+   with company setup, documents and calendars ([COMPANY_SETUP.md](COMPANY_SETUP.md)). Run `0008` last
+   (security fixes), and turn on the leaked password check: [SECURITY.md](SECURITY.md).
+   If your database is already set up, run any of these you haven't run yet.
 5. Check that the nightly recycle-bin cleanup is scheduled. In SQL Editor, run:
    `select jobname, schedule from cron.job;`
    You should see `simplecrm-purge-recycle-bin`. If you get an error instead, open
@@ -56,9 +62,12 @@ In Supabase, open **Authentication > URL Configuration**:
 
 1. On your phone, open the web address. Choose **Create an account** with your email and a password.
 2. Supabase emails you a confirmation link. Open it on the same phone.
-3. Enter the company name. You're the **Owner**. Your price list starts with 11 roofing items to edit.
+3. Enter the company name. You're the **Owner**. The guided setup walks you through your company details,
+   colors, logo, documents and calendars (any step can be skipped). Your price list starts with 11 roofing items to edit.
+   For documents and calendars to work, do the steps in [COMPANY_SETUP.md](COMPANY_SETUP.md).
 4. To put the app on your home screen: in Safari, tap **Share > Add to Home Screen**
-   (on Android Chrome, **⋮ > Add to Home screen**).
+   (on Android Chrome, **⋮ > Add to Home screen**). It opens full screen with the SimpleCRM icon.
+   For the App Store app with notifications for new jobs, see [IPHONE.md](IPHONE.md).
 
 ## 5. Send email from your own address
 

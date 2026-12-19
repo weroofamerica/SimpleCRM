@@ -58,7 +58,7 @@ p.on('request', async (req) => {
     case 'memberships':
       if (u.searchParams.get('select')?.includes('organizations')) return json([{ role: 'owner', organizations: { id: ORG, name: 'Roofing America' } }])
       return json([{ user_id: ME, email: 'owner@gmail.com', role: 'owner', created_at: now }])
-    case 'organizations': return rows([{ id: ORG, name: 'Roofing America', contact_tags: ['Residential'], lead_sources: ['Referral'], default_tax_rate: 0, proposal_terms: '' }])
+    case 'organizations': return rows([{ id: ORG, name: 'Roofing America', contact_tags: ['Residential'], lead_sources: ['Referral'], default_tax_rate: 0, proposal_terms: '', setup_completed_at: now }])
     case 'email_accounts': return rows(account ? [account] : [])
     case 'invites': {
       const tok = u.searchParams.get('token')

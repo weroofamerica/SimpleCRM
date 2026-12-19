@@ -4,8 +4,9 @@ import type { EmailAccount, Invite, Member } from '../data/remote'
 import { ROLES, mayAssign, roleLabel, type Role } from '../data/roles'
 import { useStore } from '../data/store'
 import { timeAgo } from '../format'
+import { webAppUrl } from '../platform'
 
-const inviteLink = (token: string) => `${window.location.origin}${window.location.pathname}#/invite/${token}`
+const inviteLink = (token: string) => `${webAppUrl()}#/invite/${token}`
 /** Text links only work where there's a Messages app (phones and tablets). */
 const canText = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 export const profileHref = (email: string) => `#/settings/team/${encodeURIComponent(email.toLowerCase())}`

@@ -1,8 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Remote } from './remote'
 import { can as roleCan, type Permission, type Role } from './roles'
-import { DEFAULT_TERMS, defaultCatalog, seedDb } from './seed'
-import type { ActivityEntry, Appointment, BinEntry, BinKind, CatalogItem, Contact, Db, Deal, DealStage, Proposal, Settings } from './types'
+import { DEFAULT_BRAND, DEFAULT_TERMS, defaultCatalog, seedDb } from './seed'
+import type {
+  ActivityEntry, Appointment, BinEntry, BinKind, CatalogItem, CompanyDocument, Contact, Db, Deal, DealStage, DocumentCategory, Proposal, Settings,
+} from './types'
+import { deleteLocalFile, getLocalFile, MAX_DOCUMENT_BYTES, MAX_LOGO_BYTES, putLocalFile, shrinkImage } from './files'
 
 const KEY = 'simplecrm.db.v1'
 const ROLE_KEY = 'simplecrm.previewRole'
@@ -12,10 +15,15 @@ function withDefaults(db: Db): Db {
   return {
     ...db,
     catalog: db.catalog ?? defaultCatalog(),
-    proposals: db.proposals ?? [],
+    proposals: (db.proposals ?? []).map((p) => ({ ...p, attachments: p.attachments ?? [] })),
+    documents: db.documents ?? [],
     bin: db.bin ?? [],
     activity: db.activity ?? [],
-    settings: { ...db.settings, defaultTaxRate: db.settings.defaultTaxRate ?? 0, proposalTerms: db.settings.proposalTerms ?? DEFAULT_TERMS },
+    settings: {
+      ...db.settings, defaultTaxRate: db.settings.defaultTaxRate ?? 0, proposalTerms: db.settings.proposalTerms ?? DEFAULT_TERMS,
+      timeZone: db.settings.timeZone ?? 'America/New_York', brandPrimary: db.settings.brandPrimary ?? DEFAULT_BRAND.primary,
+      brandAccent: db.settings.brandAccent ?? DEFAULT_BRAND.accent, setupDone: db.settings.setupDone ?? true,
+    },
   }
 }
 
@@ -174,6 +182,21 @@ interface Store {
   respondToProposalLocally?: (token: string, response: { accept: true; signerName: string; signature: string } | { accept: false }) => void
   /** On-device mode only. */
   resetSampleData?: () => void
+  /** Company document library. These wait for the upload, so they return a promise and throw a readable message. */
+  addDocument: (file: File, name: string, category: DocumentCategory) => Promise<CompanyDocument>
+  updateDocument: (id: string, patch: { name?: string; category?: DocumentCategory }) => void
+  /** Returns why not, if the document can't be deleted. */
+  deleteDocument: (id: string) => Promise<string | undefined>
+  /** A link that opens the file (good for a few minutes when synced). */
+  documentUrl: (d: CompanyDocument) => Promise<string>
+  uploadLogo: (file: File) => Promise<void>
+  finishSetup: () => Promise<void>
+}
+
+/** Same rule as delete_document on the server. */
+export function documentBlocker(d: Db, id: string): string | undefined {
+  const signed = d.proposals.find((p) => p.status === 'accepted' && p.attachments.includes(id))
+  return signed ? `Signed proposal #${signed.number ?? ''} includes this document, so it's kept with the signed copy.` : undefined
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -357,6 +380,65 @@ export function StoreProvider({ remote, children }: { remote?: Remote; children:
           return out
         }),
       resetSampleData: remote ? undefined : () => setDb(seedDb()),
+
+      addDocument: async (file, name, category) => {
+        if (file.size > MAX_DOCUMENT_BYTES) throw new Error('That file is over 25 MB. Try a smaller copy (for example, save the PDF at a lower quality).')
+        let doc: CompanyDocument
+        if (remote) {
+          doc = await remote.addDocument(file, name, category)
+        } else {
+          doc = { id: newId(), name, category, mimeType: file.type || 'application/octet-stream', sizeBytes: file.size, createdAt: new Date().toISOString() }
+          await putLocalFile(doc.id, file)
+        }
+        apply((d) => ({ ...d, documents: [doc, ...d.documents.filter((x) => x.id !== doc.id)] }))
+        return doc
+      },
+      updateDocument: (id, patch) => {
+        apply((d) => ({ ...d, documents: d.documents.map((x) => (x.id === id ? { ...x, ...patch } : x)) }))
+        send((r) => r.updateDocument(id, patch))
+      },
+      deleteDocument: async (id) => {
+        const current = dbRef.current
+        if (!current) return 'Not loaded yet'
+        const blocked = documentBlocker(current, id)
+        if (blocked) return blocked
+        try {
+          if (remote) await remote.deleteDocument(id)
+          else await deleteLocalFile(id).catch(() => undefined)
+        } catch (e) {
+          return e instanceof Error ? e.message : String(e)
+        }
+        apply((d) => ({
+          ...d,
+          documents: d.documents.filter((x) => x.id !== id),
+          proposals: d.proposals.map((p) => (p.status !== 'accepted' && p.attachments.includes(id) ? { ...p, attachments: p.attachments.filter((a) => a !== id) } : p)),
+        }))
+        return undefined
+      },
+      documentUrl: async (doc) => {
+        if (remote) return remote.documentUrl(doc)
+        const blob = await getLocalFile(doc.id)
+        if (!blob) throw new Error('This file is no longer on this device.')
+        return URL.createObjectURL(blob)
+      },
+      uploadLogo: async (file) => {
+        if (!file.type.startsWith('image/')) throw new Error('Pick a picture file (PNG, JPG, SVG or WebP).')
+        if (file.size > MAX_LOGO_BYTES) throw new Error('That picture is over 5 MB. Try a smaller copy.')
+        let url: string
+        if (remote) {
+          const ext = (file.name.split('.').pop() ?? 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+          url = await remote.uploadLogo(file, ext)
+        } else {
+          url = await shrinkImage(file)
+        }
+        const next = ops.updateSettings(dbRef.current ?? db, { logoUrl: url }).settings
+        apply((d) => ops.updateSettings(d, { logoUrl: url }))
+        if (remote) await remote.updateSettings(next)
+      },
+      finishSetup: async () => {
+        if (remote) await remote.finishSetup()
+        apply((d) => ops.updateSettings(d, { setupDone: true }))
+      },
     }
   }, [db, remote, syncError, role, apply, change, send])
 
@@ -370,6 +452,9 @@ export function StoreProvider({ remote, children }: { remote?: Remote; children:
   }
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }
+
+/** For parts drawn both inside and outside the signed-in app. */
+export const useOptionalStore = (): Store | null => useContext(Ctx)
 
 export function useStore(): Store {
   const s = useContext(Ctx)

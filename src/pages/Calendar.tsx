@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Empty, Field, Header, TrashButton } from '../components/ui'
 import { newId, useStore } from '../data/store'
-import { APPOINTMENT_KINDS, kindLabel, type Appointment, type AppointmentKind } from '../data/types'
+import { APPOINTMENT_KINDS, kindLabel, type Appointment, type AppointmentKind, type Contact } from '../data/types'
+import { addToMyCalendar } from '../native/calendar'
 import { dayHeading, dayKey, mapHref, timeOfDay, toLocalInput } from '../format'
 import { back, go } from '../router'
 
@@ -65,6 +66,31 @@ export function CalendarView() {
   )
 }
 
+function AddToCalendarButton({ appointment, contact }: { appointment: Appointment; contact?: Contact }) {
+  const { db, remote } = useStore()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const add = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await addToMyCalendar(appointment, contact, { remote, company: db.settings.companyName })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      // Closing the phone's New Event screen without saving isn't an error.
+      if (!/cancel/i.test(msg)) setError(msg)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="spaced">
+      <button type="button" className="btn wide" disabled={busy} onClick={() => void add()}>{busy ? 'Opening…' : '📅 Add to my calendar'}</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
 export function AppointmentDetail({ id }: { id: string }) {
   const { db, can } = useStore()
   const a = db.appointments.find((x) => x.id === id)
@@ -84,6 +110,7 @@ export function AppointmentDetail({ id }: { id: string }) {
           {a.location && <><dt>Where</dt><dd><a href={mapHref(a.location)} target="_blank" rel="noreferrer">{a.location}</a></dd></>}
         </dl>
         {a.notes && <p className="notes">{a.notes}</p>}
+        <AddToCalendarButton appointment={a} contact={c} />
         <TrashButton kind="appointment" id={a.id} label="Delete appointment" onDone={() => go('/calendar')} />
       </div>
     </>

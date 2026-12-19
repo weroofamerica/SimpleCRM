@@ -1,0 +1,55 @@
+# Builds the SimpleCRM iPhone app on Codemagic's Macs and uploads it to App Store Connect (TestFlight).
+# No Mac or Xcode needed. One-time setup and every step you do yourself: docs/IPHONE.md.
+# Start a build in Codemagic: open the app, pick "iPhone app to App Store Connect", Start new build.
+workflows:
+  ios-app-store:
+    name: iPhone app to App Store Connect
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      # The App Store Connect API key you add in Codemagic (Team settings > Integrations > Developer Portal).
+      # Its name there must be exactly this:
+      app_store_connect: SimpleCRM
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.roofingamerica.simplecrm
+      groups:
+        # VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY and VITE_PUBLIC_APP_URL (docs/IPHONE.md step 4)
+        - simplecrm_web
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Check settings
+        script: |
+          for v in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_PUBLIC_APP_URL; do
+            if [ -z "${!v}" ]; then
+              echo "Missing $v. Add it to the simplecrm_web group in Codemagic (docs/IPHONE.md, step 4)."
+              exit 1
+            fi
+          done
+      - name: Build the app's screens
+        script: |
+          npm ci
+          npm run build
+      - name: Copy them into the iPhone project
+        script: npx cap sync ios
+      - name: Set up signing
+        script: xcode-project use-profiles
+      - name: Set the build number
+        script: |
+          cd ios/App
+          agvtool new-version -all "$BUILD_NUMBER"
+      - name: Build the iPhone app
+        script: |
+          xcode-project build-ipa \
+            --project "ios/App/App.xcodeproj" \
+            --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Shows up in TestFlight for you to install and test; you send it to App Review yourself.
+        submit_to_testflight: true

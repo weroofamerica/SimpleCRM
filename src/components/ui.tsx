@@ -1,15 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useStore } from '../data/store'
+import { useOptionalStore, useStore } from '../data/store'
 import type { BinKind } from '../data/types'
 import { back } from '../router'
 
 export function Header({ title, onBack, action }: { title: string; onBack?: boolean; action?: ReactNode }) {
+  const logo = useOptionalStore()?.db.settings.logoUrl
   return (
     <header className="topbar">
       {onBack ? (
         <button className="icon-btn" aria-label="Back" onClick={back}>‹</button>
       ) : (
-        <span className="brand-mark" aria-hidden>▲</span>
+        logo ? <img className="topbar-logo" src={logo} alt="" /> : <span className="brand-mark" aria-hidden>▲</span>
       )}
       <h1>{title}</h1>
       <div className="topbar-action">{action}</div>

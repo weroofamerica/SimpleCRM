@@ -17,6 +17,10 @@ import { DealDetail, DealForm, DealPipeline } from './pages/Deals'
 import { ProposalDetail, ProposalEditor, ProposalList } from './pages/Proposals'
 import { SettingsPage } from './pages/Settings'
 import { useRoute } from './router'
+import { PushBridge } from './pages/Notifications'
+import { BrandPage, CalendarSettingsPage, CompanyProfilePage, DocumentsPage } from './pages/Company'
+import { SetupWizard } from './pages/Setup'
+import { BrandStyle } from './components/BrandStyle'
 
 const NoAccess = ({ section }: { section: string }) => (
   <Layout section={section}><Header title="Not available" onBack /><Empty>Your role doesn't have access to this.</Empty></Layout>
@@ -24,7 +28,19 @@ const NoAccess = ({ section }: { section: string }) => (
 
 function Routes() {
   const [section = '', a, b, c] = useRoute()
-  const { role, can } = useStore()
+  const { db, role, can } = useStore()
+
+  // A new company's owner or admin starts with the guided setup (they can leave it with "Later").
+  if (section === 'setup' && can('settings')) return <SetupWizard />
+  if (!db.settings.setupDone && can('settings')) {
+    // Coming back from connecting Google during setup: continue at the calendar step.
+    if (section === 'settings' && a === 'calendar' && (b === 'connected' || b === 'error')) {
+      return <SetupWizard startAt="calendars" flash={b === 'connected'
+        ? { ok: true, text: 'Google Calendar is connected. Your appointments are being added now.' }
+        : { ok: false, text: `Google Calendar didn't connect: ${c ? decodeURIComponent(c) : 'unknown problem'}` }} />
+    }
+    if (section !== 'p') return <SetupWizard />
+  }
 
   // Crew and subcontractors only see their own jobs (and Settings).
   if (isFieldRole(role) && section !== 'settings') return <Layout section=""><FieldHome /></Layout>
@@ -77,6 +93,10 @@ function Routes() {
       if (a === 'catalog' && b) return <Layout section="settings"><CatalogForm id={b} /></Layout>
       if (a === 'catalog') return <Layout section="settings"><CatalogList /></Layout>
       if (a === 'team' && b) return <Layout section="settings"><PersonPage email={decodeURIComponent(b).toLowerCase()} /></Layout>
+      if (a === 'company') return <Layout section="settings"><CompanyProfilePage /></Layout>
+      if (a === 'brand') return <Layout section="settings"><BrandPage /></Layout>
+      if (a === 'documents') return <Layout section="settings"><DocumentsPage /></Layout>
+      if (a === 'calendar') return <Layout section="settings"><CalendarSettingsPage status={b} detail={c} /></Layout>
       if (a === 'email') return <Layout section="settings"><EmailSettings /></Layout>
       if (a === 'team') return <Layout section="settings"><TeamPage /></Layout>
       if (a === 'bin') return <Layout section="settings"><RecycleBin /></Layout>
@@ -93,6 +113,8 @@ export default function App() {
   if (section === 'p' && token) return <CustomerProposalPage token={token} />
   return (
     <AuthGate>
+      <PushBridge />
+      <BrandStyle />
       <Routes />
     </AuthGate>
   )

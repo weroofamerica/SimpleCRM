@@ -91,6 +91,8 @@ export interface Proposal {
   /** Signed proposals can't be deleted, only voided (owner or admin, with a reason). */
   voidedAt?: string
   voidReason?: string
+  /** Company documents the customer gets with this proposal (color charts, product sheets...). */
+  attachments: string[]
 }
 
 export interface Settings {
@@ -99,6 +101,44 @@ export interface Settings {
   leadSources: string[]
   defaultTaxRate: number
   proposalTerms: string
+  /** Company profile, shown on proposals */
+  companyPhone?: string
+  companyEmail?: string
+  website?: string
+  companyAddress?: string
+  licenseNumber?: string
+  timeZone: string
+  /** Brand colors (#rrggbb); the app recolors itself with them. */
+  brandPrimary: string
+  brandAccent: string
+  logoUrl?: string
+  /** The guided setup was finished (or skipped). */
+  setupDone: boolean
+}
+
+export type DocumentCategory = 'contract' | 'work_order' | 'product_info' | 'color_chart' | 'warranty' | 'photo' | 'other'
+
+export const DOCUMENT_CATEGORIES: { id: DocumentCategory; label: string }[] = [
+  { id: 'contract', label: 'Contracts' },
+  { id: 'work_order', label: 'Work orders' },
+  { id: 'product_info', label: 'Product info' },
+  { id: 'color_chart', label: 'Color charts' },
+  { id: 'warranty', label: 'Warranties' },
+  { id: 'photo', label: 'Photos and media' },
+  { id: 'other', label: 'Other' },
+]
+export const categoryLabel = (c: DocumentCategory) => DOCUMENT_CATEGORIES.find((x) => x.id === c)?.label ?? c
+
+/** A file in the company's document library. */
+export interface CompanyDocument {
+  id: string
+  name: string
+  category: DocumentCategory
+  mimeType: string
+  sizeBytes: number
+  createdAt: string
+  /** Where the file is stored on the server (online only). */
+  storagePath?: string
 }
 
 export type BinKind = 'contact' | 'deal' | 'appointment' | 'proposal'
@@ -139,6 +179,7 @@ export interface Db {
   appointments: Appointment[]
   catalog: CatalogItem[]
   proposals: Proposal[]
+  documents: CompanyDocument[]
   settings: Settings
   /** Recycle bin: only loaded for owners and admins. */
   bin: BinEntry[]

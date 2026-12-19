@@ -27,6 +27,9 @@ const GROUPS = {
   'proposal.trash': ['owner', 'admin'],
   'proposal.void': ['owner', 'admin'],
   settings: ['owner', 'admin'],
+  // Company documents (contracts, product sheets, color charts). Same groups as can() in migration 0007.
+  'docs.read': ['owner', 'admin', 'office_manager', 'sales_manager', 'salesperson', 'production_manager', 'bookkeeper'],
+  'docs.write': ['owner', 'admin', 'office_manager'],
   team: ['owner', 'admin'],
   bin: ['owner', 'admin'],
 } satisfies Record<string, Role[]>

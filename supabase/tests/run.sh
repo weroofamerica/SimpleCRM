@@ -16,3 +16,9 @@ $P -d simplecrm_test -f roles.sql | tee /dev/stderr | grep -q 'all role checks p
 echo "Role, recycle bin and change log checks passed"
 $P -d simplecrm_test -f email.sql | tee /dev/stderr | grep -q 'all email checks passed'
 echo "Email and message record checks passed"
+$P -d simplecrm_test -f push.sql | tee /dev/stderr | grep -q 'all push checks passed'
+echo "Push notification and account deletion checks passed"
+$P -d simplecrm_test -f company.sql | tee /dev/stderr | grep -q 'all company setup checks passed'
+echo "Company setup, documents and calendar checks passed"
+$P -d simplecrm_test -f hardening.sql | tee /dev/stderr | grep -q 'all hardening checks passed'
+echo "Security hardening checks passed"
